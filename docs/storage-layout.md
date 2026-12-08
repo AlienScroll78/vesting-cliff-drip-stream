@@ -429,4 +429,4 @@ enum.
 
 ---
 
-<!-- DATAKEY_FINGERPRINT: Admin,ConfigMaxCliffRatio,ConfigMinRate,FeeBps,MilestoneSchedule,MinDeposit,Schedule,Treasury,VariableSchedule -->
+<!-- DATAKEY_FINGERPRINT: Admin,AllowedTokens,AllowlistEnabled,ConfigMaxCliffRatio,ConfigMinRate,FeeBps,Initialized,Lock,MilestoneClaimedBps,MilestoneSchedule,MilestoneTotalDeposit,MinDeposit,MultiSchedule,NextStreamId,RecipientAllowlist,Schedule,ScheduleById,SponsorStreams,Treasury,VariableSchedule -->

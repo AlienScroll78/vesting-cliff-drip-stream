@@ -167,7 +167,7 @@ jobs:
             ${{ runner.os }}-cargo-lint-
 
       - name: Run Clippy
-        run: cargo clippy --deny warnings --all-targets --all-features
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Job 5: Test coverage with cargo llvm-cov and threshold enforcement (90%)

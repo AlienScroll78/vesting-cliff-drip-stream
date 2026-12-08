@@ -16,7 +16,7 @@ jobs:
   # Job 1: Build + check size on every push / PR branch
   # ──────────────────────────────────────────────────────────────────────────
   wasm-size-check:
-    name: Check WASM size ≤ ${{ env.MAX_WASM_SIZE_KB }} KB
+    name: Check WASM size
     runs-on: ubuntu-latest
 
     steps:
