@@ -1,9 +1,15 @@
 #![cfg(test)]
 
-use crate::tests::{
-    advance_ledger,
-    factory::{at_cliff_stream, fully_claimed_stream, post_cliff_stream, pre_cliff_stream},
-    setup_env,
+use soroban_sdk::{testutils::Address as _, Address, Vec};
+
+use crate::{
+    error::VestingError,
+    tests::{
+        advance_ledger, create_vesting_stream,
+        factory::{at_cliff_stream, fully_claimed_stream, post_cliff_stream, pre_cliff_stream},
+        generate_addresses, register_contract, setup_env,
+    },
+    types::StreamStatus,
 };
 
 /// `claimable_amount` returns 0 before the cliff.
@@ -127,7 +133,7 @@ fn test_get_claimable_batch_preserves_order_and_returns_zero_for_unknown() {
             second_recipient.clone(),
         ],
     );
-    let claimable = client.get_claimable_batch(&recipients).unwrap();
+    let claimable = client.get_claimable_batch(&recipients);
 
     assert_eq!(
         claimable,
@@ -154,7 +160,7 @@ fn test_get_claimable_batch_rejects_more_than_twenty_recipients() {
     let err = client
         .try_get_claimable_batch(&recipients)
         .unwrap_err()
-        .unwrap_err();
+        .unwrap();
 
     assert_eq!(err, VestingError::BatchTooLarge);
 }

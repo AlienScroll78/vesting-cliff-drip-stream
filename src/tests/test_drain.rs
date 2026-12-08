@@ -48,9 +48,7 @@ fn setup_drain_stream(
     let (token_id, _) = create_token(env, &sponsor);
     mint_to(env, &token_id, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     (contract_id, client, sponsor, recipient, token_id)
 }
@@ -65,8 +63,9 @@ fn test_drain_before_end_ledger_fails() {
     advance_ledger_high_ttl(&env, 50);
 
     let err = client
-        .drain_expired_stream(&caller, &recipient)
-        .unwrap_err();
+        .try_drain_expired_stream(&caller, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::StreamNotExpired.into());
 }
 
@@ -81,8 +80,9 @@ fn test_drain_after_end_but_before_delay_fails() {
     advance_ledger_high_ttl(&env, 210);
 
     let err = client
-        .drain_expired_stream(&caller, &recipient)
-        .unwrap_err();
+        .try_drain_expired_stream(&caller, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::DrainDelayNotExpired.into());
 }
 
@@ -98,7 +98,7 @@ fn test_drain_after_full_delay_succeeds() {
     // current = 100 → advance 6_307_401 to reach ledger 6_307_501.
     advance_ledger_high_ttl(&env, DRAIN_DELAY_LEDGERS + 201);
 
-    client.drain_expired_stream(&caller, &recipient).unwrap();
+    client.drain_expired_stream(&caller, &recipient);
 
     // All unclaimed tokens should go to sponsor.
     assert_eq!(token_client.balance(&sponsor), 2_000);
@@ -116,12 +116,12 @@ fn test_drain_partial_claim_then_drain() {
 
     // Recipient claims at cliff (ledger 150 → claimed 500).
     advance_ledger_high_ttl(&env, 50);
-    client.claim_vested(&recipient, &None);
+    client.claim_vested(&recipient);
 
     // Advance past drain threshold.
     advance_ledger_high_ttl(&env, DRAIN_DELAY_LEDGERS + 151);
 
-    client.drain_expired_stream(&caller, &recipient).unwrap();
+    client.drain_expired_stream(&caller, &recipient);
 
     // last_claimed_ledger after first claim = 150
     // remaining = (300 - 150) × 10 = 1500
@@ -146,8 +146,9 @@ fn test_drain_nonexistent_stream_fails() {
     let recipient = Address::generate(&env);
 
     let err = client
-        .drain_expired_stream(&caller, &recipient)
-        .unwrap_err();
+        .try_drain_expired_stream(&caller, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::ScheduleNotFound.into());
 }
 
@@ -161,9 +162,7 @@ fn test_drain_callable_by_anyone() {
     let token_client = soroban_sdk::token::TokenClient::new(&env, &token_id);
 
     advance_ledger_high_ttl(&env, DRAIN_DELAY_LEDGERS + 201);
-    client
-        .drain_expired_stream(&random_caller, &recipient)
-        .unwrap();
+    client.drain_expired_stream(&random_caller, &recipient);
 
     // Tokens go to original sponsor, not the caller.
     assert_eq!(token_client.balance(&sponsor), 2_000);
@@ -182,8 +181,9 @@ fn test_drain_exact_boundary_still_fails() {
     advance_ledger_high_ttl(&env, DRAIN_DELAY_LEDGERS + 199);
 
     let err = client
-        .drain_expired_stream(&caller, &recipient)
-        .unwrap_err();
+        .try_drain_expired_stream(&caller, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::DrainDelayNotExpired.into());
 }
 
@@ -210,8 +210,9 @@ fn test_drain_at_exactly_end_ledger_fails_stream_not_expired() {
     advance_ledger_high_ttl(&env, 200);
 
     let err = client
-        .drain_expired_stream(&caller, &recipient)
-        .unwrap_err();
+        .try_drain_expired_stream(&caller, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::StreamNotExpired.into(),
@@ -237,8 +238,9 @@ fn test_drain_one_ledger_before_threshold_fails() {
     advance_ledger_high_ttl(&env, DRAIN_DELAY_LEDGERS + 199);
 
     let err = client
-        .drain_expired_stream(&caller, &recipient)
-        .unwrap_err();
+        .try_drain_expired_stream(&caller, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::DrainDelayNotExpired.into(),
@@ -262,9 +264,7 @@ fn test_drain_at_exact_threshold_succeeds() {
     // current = 100 → advance 200 + DRAIN_DELAY_LEDGERS.
     advance_ledger_high_ttl(&env, DRAIN_DELAY_LEDGERS + 200);
 
-    client
-        .drain_expired_stream(&caller, &recipient)
-        .expect("drain at exact threshold should succeed");
+    client.drain_expired_stream(&caller, &recipient);
 
     // All unclaimed tokens go to original sponsor.
     assert_eq!(token_client.balance(&sponsor), 2_000);
@@ -288,9 +288,7 @@ fn test_drain_permissionless_no_auth_required() {
     advance_ledger_high_ttl(&env, DRAIN_DELAY_LEDGERS + 201);
 
     // Must succeed without any auth mock for `unrelated_caller`.
-    client
-        .drain_expired_stream(&unrelated_caller, &recipient)
-        .expect("permissionless drain should succeed for any caller");
+    client.drain_expired_stream(&unrelated_caller, &recipient);
 
     // Caller receives nothing; sponsor gets all unclaimed tokens.
     assert_eq!(token_client.balance(&unrelated_caller), 0);
@@ -312,8 +310,9 @@ fn test_drain_fuzz_random_callers_all_succeed() {
         advance_ledger_high_ttl(&env, DRAIN_DELAY_LEDGERS + 201);
 
         client
-            .drain_expired_stream(&random_caller, &recipient)
-            .unwrap_or_else(|e| panic!("drain failed for iteration {_i}: {e:?}"));
+            .try_drain_expired_stream(&random_caller, &recipient)
+            .unwrap_or_else(|e| panic!("drain failed for iteration {_i}: {e:?}"))
+            .unwrap();
 
         // Invariant: tokens go to sponsor, never to the caller.
         assert_eq!(

@@ -6,9 +6,11 @@ use crate::{
     contract::{VestingDrips, VestingDripsClient},
     error::VestingError,
     tests::{
+        advance_ledger,
         factory::{pre_cliff_stream, StreamBuilder},
-        setup_env,
+        generate_addresses, register_contract, setup_env, setup_token,
     },
+    types::RATE_DECIMALS,
 };
 
 use super::token_helper::{create_token, mint_to};
@@ -27,9 +29,7 @@ fn test_create_stream_success() {
     // rate(10) × duration(200) = 2000
     mint_to(&env, &token_id, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     let schedule = client.get_schedule(&recipient).unwrap();
     // stored rate is 10 * RATE_DECIMALS
@@ -253,7 +253,15 @@ fn test_multiple_streams_for_one_recipient_get_distinct_ids() {
 
     let err = stream
         .client
-        .create_vesting_stream(&addrs.sponsor, &addrs.recipient, &token_id2, &10, &50, &200)
+        .try_create_vesting_stream(
+            &addrs.sponsor,
+            &addrs.recipient,
+            &token_id2,
+            &10,
+            &50,
+            &200,
+            &None,
+        )
         .unwrap_err();
 
     assert_eq!(err, Ok(VestingError::InvalidRecipient));

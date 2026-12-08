@@ -185,8 +185,10 @@ mod contract_spec_tests {
 
             // Check parameter names in order.
             for (i, &expected_name) in expect.inputs.iter().enumerate() {
-                let actual =
-                    String::from_utf8(f.inputs[i].name.0.to_vec()).expect("non-UTF8 param name");
+                let actual = f.inputs[i]
+                    .name
+                    .to_utf8_string()
+                    .expect("non-UTF8 param name");
                 assert_eq!(
                     actual, expected_name,
                     "function `{name}` param[{i}]: expected `{expected_name}`, got `{actual}`"

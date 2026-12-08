@@ -50,8 +50,7 @@ fn create_stream<'a>(
     let (token_id, _) = create_token(env, sponsor);
     mint_to(env, &token_id, sponsor, 2_000);
     client
-        .create_vesting_stream(sponsor, recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+        .create_vesting_stream(sponsor, recipient, &token_id, &10, &50, &200, &None);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -77,8 +76,7 @@ client.initialize(&_adm, &0u32, &_trs);
 
     env.budget().reset_default();
     client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     let cpu = env.budget().cpu_instruction_cost();
     let mem = env.budget().memory_bytes_cost();
@@ -107,7 +105,7 @@ fn bench_claim_vested_at_cliff() {
     advance_ledger(&env, 50); // exactly at cliff
 
     env.budget().reset_default();
-    client.claim_vested(&recipient, &None);
+    client.claim_vested(&recipient);
 
     let cpu = env.budget().cpu_instruction_cost();
     let mem = env.budget().memory_bytes_cost();
@@ -135,13 +133,13 @@ fn bench_claim_vested_mid_stream() {
 
     // Clear catch-up accrual first.
     advance_ledger(&env, 50);
-    client.claim_vested(&recipient, &None);
+    client.claim_vested(&recipient);
 
     // Measure a clean incremental claim.
     advance_ledger(&env, 50);
 
     env.budget().reset_default();
-    client.claim_vested(&recipient, &None);
+    client.claim_vested(&recipient);
 
     let cpu = env.budget().cpu_instruction_cost();
     let mem = env.budget().memory_bytes_cost();
@@ -398,7 +396,7 @@ fn bench_set_min_deposit() {
     let admin = Address::generate(&env);
 
     env.budget().reset_default();
-    client.set_min_deposit(&admin, &500).unwrap();
+    client.set_min_deposit(&admin, &500);
 
     let cpu = env.budget().cpu_instruction_cost();
     let mem = env.budget().memory_bytes_cost();
@@ -449,7 +447,7 @@ fn bench_pause_stream() {
     advance_ledger(&env, 10); // before cliff
 
     env.budget().reset_default();
-    client.pause_stream(&sponsor, &recipient).unwrap();
+    client.pause_stream(&sponsor, &recipient);
 
     let cpu = env.budget().cpu_instruction_cost();
     let mem = env.budget().memory_bytes_cost();
@@ -476,11 +474,11 @@ fn bench_resume_stream() {
     create_stream(&env, &client, &sponsor, &recipient);
 
     advance_ledger(&env, 10);
-    client.pause_stream(&sponsor, &recipient).unwrap();
+    client.pause_stream(&sponsor, &recipient);
     advance_ledger(&env, 5);
 
     env.budget().reset_default();
-    client.resume_stream(&sponsor, &recipient).unwrap();
+    client.resume_stream(&sponsor, &recipient);
 
     let cpu = env.budget().cpu_instruction_cost();
     let mem = env.budget().memory_bytes_cost();
@@ -508,7 +506,7 @@ fn bench_transfer_recipient() {
     create_stream(&env, &client, &sponsor, &recipient);
 
     env.budget().reset_default();
-    client.transfer_recipient(&recipient, &new_recipient).unwrap();
+    client.transfer_recipient(&recipient, &new_recipient);
 
     let cpu = env.budget().cpu_instruction_cost();
     let mem = env.budget().memory_bytes_cost();
@@ -540,7 +538,7 @@ fn bench_drain_expired_stream() {
     advance_ledger(&env, 200 + 3_153_600 + 1);
 
     env.budget().reset_default();
-    client.drain_expired_stream(&caller, &recipient).unwrap();
+    client.drain_expired_stream(&caller, &recipient);
 
     let cpu = env.budget().cpu_instruction_cost();
     let mem = env.budget().memory_bytes_cost();

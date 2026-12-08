@@ -78,8 +78,9 @@ fn test_set_config_invalid_max_cliff_ratio_rejected() {
             &String::from_str(&env, "max_cliff_ratio"),
             &10_001i128,
         )
-        .unwrap_err();
-    assert_eq!(err.unwrap_err(), VestingError::InvalidRate);
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, VestingError::InvalidRate);
 }
 
 /// set_config rejects min_rate < 1.
@@ -96,8 +97,9 @@ fn test_set_config_invalid_min_rate_rejected() {
 
     let err = client
         .try_set_config(&admin, &String::from_str(&env, "min_rate"), &0i128)
-        .unwrap_err();
-    assert_eq!(err.unwrap_err(), VestingError::InvalidRate);
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, VestingError::InvalidRate);
 }
 
 /// Non-admin cannot call set_config.
@@ -115,6 +117,7 @@ fn test_set_config_unauthorized() {
 
     let err = client
         .try_set_config(&attacker, &String::from_str(&env, "min_rate"), &5i128)
-        .unwrap_err();
-    assert_eq!(err.unwrap_err(), VestingError::Unauthorized);
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, VestingError::Unauthorized);
 }

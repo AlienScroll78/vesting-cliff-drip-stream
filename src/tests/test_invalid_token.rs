@@ -20,10 +20,11 @@ fn test_invalid_token_returns_error() {
 
     let err = client
         .try_create_vesting_stream(&sponsor, &recipient, &fake_token, &10, &50, &200, &None)
-        .unwrap_err();
+        .unwrap_err()
+        .unwrap();
 
     // The contract should return InvokeError matching InvalidToken
-    assert_eq!(err.unwrap_err(), VestingError::InvalidToken.into());
+    assert_eq!(err, VestingError::InvalidToken.into());
 }
 
 /// A valid SAC token should NOT trigger InvalidToken.

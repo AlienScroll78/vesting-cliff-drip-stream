@@ -15,7 +15,7 @@ use crate::{
 };
 
 /// ~1 year at ~5 s/ledger.
-const DRAIN_DELAY_LEDGERS: u32 = 3_153_600;
+pub const DRAIN_DELAY_LEDGERS: u32 = 3_153_600;
 
 /// Maximum number of segments allowed in a variable-rate stream.
 const MAX_SEGMENTS: u32 = 10;
@@ -1548,6 +1548,11 @@ impl VestingDrips {
     /// Returns the vesting schedule for `recipient`, if any.
     pub fn get_schedule(env: Env, recipient: Address) -> Option<VestingSchedule> {
         storage::get_schedule_readonly(&env, &recipient)
+    }
+
+    /// Returns all active stream IDs for `recipient`.
+    pub fn get_stream_ids(env: Env, recipient: Address) -> Vec<u32> {
+        storage::get_stream_ids(&env, &recipient)
     }
 
     /// Returns the current version counter for `recipient`'s vesting schedule.

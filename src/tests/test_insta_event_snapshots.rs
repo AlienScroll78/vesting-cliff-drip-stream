@@ -95,8 +95,7 @@ fn test_insta_snapshot_stream_created() {
     // env starts at ledger 100 (see setup_env):
     //   start_ledger = 100, cliff = 100+50 = 150, end = 100+200 = 300
     client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Verify structural invariants before snapshotting.
     let events = env.events().all();
@@ -168,12 +167,11 @@ fn test_insta_snapshot_tokens_claimed() {
     mint_to(&env, &token_id, &sponsor, 2_000);
 
     client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Advance past cliff (ledger 100+50=150 → advance 100 → ledger 200).
     advance_ledger(&env, 100);
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
 
     // Find the vc_claim event in the event log.
     let events = env.events().all();
@@ -243,11 +241,10 @@ fn test_insta_snapshot_stream_cancelled() {
     mint_to(&env, &token_id, &sponsor, 2_000);
 
     client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Cancel before cliff → full refund of 2 000 tokens to sponsor.
-    client.cancel_stream(&sponsor, &recipient).unwrap();
+    client.cancel_stream(&sponsor, &recipient, &0);
 
     let events = env.events().all();
     let cancel_event = events
@@ -318,15 +315,13 @@ fn test_insta_snapshot_stream_clawed_back() {
     mint_to(&env, &token_id, &sponsor, 2_000);
 
     client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Clawback before cliff — all 2 000 tokens are returned to sponsor.
     advance_ledger(&env, 20); // ledger → 120 (cliff at 150)
     let reason = SorobanString::from_str(&env, "regulatory compliance");
     client
-        .clawback_stream(&sponsor, &recipient, &reason)
-        .unwrap();
+        .clawback_stream(&sponsor, &recipient, &0, &reason);
 
     let events = env.events().all();
     let claw_event = events
@@ -402,8 +397,7 @@ fn test_insta_snapshot_stream_drained() {
     mint_to(&env, &token_id, &sponsor, 2_000);
 
     client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Advance past end_ledger (300) + 1-year drain delay (~3_153_600 ledgers).
     // start=100, end=300, drain_delay=3_153_600 → need ledger > 3_153_900.
@@ -419,7 +413,7 @@ fn test_insta_snapshot_stream_drained() {
     });
 
     let caller = Address::generate(&env);
-    client.drain_expired_stream(&caller, &recipient).unwrap();
+    client.drain_expired_stream(&caller, &recipient);
 
     let events = env.events().all();
     let drain_event = events

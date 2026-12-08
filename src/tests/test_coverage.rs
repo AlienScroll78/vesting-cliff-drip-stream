@@ -4,7 +4,7 @@
 
 use soroban_sdk::{testutils::Address as _, Address, String};
 
-use super::token_helper::create_token;
+use super::token_helper::{create_token, mint_to};
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
     error::VestingError,
@@ -128,6 +128,7 @@ fn test_cancel_at_end_ledger_zero_sponsor_refund() {
         &(10 * RATE_DECIMALS),
         &10,
         &20,
+        &None,
     );
 
     // Advance exactly to end_ledger (20 ledgers).

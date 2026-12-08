@@ -156,4 +156,13 @@ pub enum VestingError {
 
     /// **Code 30** — Reentrancy guard: reentrant call rejected.
     Reentrancy = 30,
+
+    /// **Code 31** — Cliff duration exceeds the maximum allowed cliff ratio.
+    InvalidCliffRatio = 31,
+
+    /// **Code 32** — Caller is not the stream's sponsor.
+    NotSponsor = 32,
+
+    /// **Code 33** — Batch size exceeds the allowed maximum.
+    BatchSizeExceeded = 33,
 }

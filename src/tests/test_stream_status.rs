@@ -229,7 +229,7 @@ fn test_stream_status_not_found_after_full_claim() {
     create_stream(&client, &sponsor, &recipient, &token_id);
 
     advance_ledger(&env, 300);
-    client.claim_vested(&recipient, &None);
+    client.claim_vested(&recipient);
 
     assert_eq!(client.stream_status(&recipient), StreamStatus::NotFound);
 }

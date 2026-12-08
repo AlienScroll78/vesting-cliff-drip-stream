@@ -26,7 +26,7 @@
 //! fn my_test() {
 //!     let env = setup_env();
 //!     let (stream, addrs) = factory::pre_cliff_stream(&env);
-//!     // stream.client.claim_vested(&addrs.recipient).unwrap_err();
+//!     // stream.client.try_claim_vested(&addrs.recipient).unwrap_err().unwrap();
 //! }
 //! ```
 
@@ -142,16 +142,15 @@ impl StreamBuilder {
         // Capture start_ledger *before* creation so it matches what the contract stores.
         let start_ledger = env.ledger().sequence();
 
-        client
-            .create_vesting_stream(
-                &sponsor,
-                &recipient,
-                &token,
-                &self.rate,
-                &self.cliff_duration,
-                &self.total_duration,
-            )
-            .unwrap();
+        client.create_vesting_stream(
+            &sponsor,
+            &recipient,
+            &token,
+            &self.rate,
+            &self.cliff_duration,
+            &self.total_duration,
+            &None,
+        );
         let params = StreamParams {
             rate: self.rate,
             cliff_duration: self.cliff_duration,
@@ -236,7 +235,7 @@ pub fn fully_claimed_stream<'env>(env: &'env Env) -> (TestStream<'env>, Addresse
     let (stream, addrs) = StreamBuilder::default().build(env);
     // Jump well past the end ledger so the full deposit is claimable.
     advance_ledger(env, 500);
-    stream.client.claim_vested(&addrs.recipient).unwrap();
+    stream.client.claim_vested(&addrs.recipient);
     (stream, addrs)
 }
 
@@ -254,8 +253,7 @@ pub fn cancelled_stream<'env>(env: &'env Env) -> (TestStream<'env>, Addresses) {
     advance_ledger(env, 20);
     stream
         .client
-        .cancel_stream(&addrs.sponsor, &addrs.recipient)
-        .unwrap();
+        .cancel_stream(&addrs.sponsor, &addrs.recipient, &0);
     (stream, addrs)
 }
 

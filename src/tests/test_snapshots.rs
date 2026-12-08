@@ -12,6 +12,8 @@
 
 #![cfg(test)]
 
+use std::{boxed::Box, string::String};
+
 use soroban_sdk::{
     testutils::{Address as _, Events},
     Address, IntoVal,
@@ -66,9 +68,7 @@ fn make_stream() -> TestStream<'static> {
     let recipient = Address::generate(env);
     let (token, _) = create_token(env, &sponsor);
     mint_to(env, &token, &sponsor, 2_000);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None);
     TestStream {
         env: unsafe { std::ptr::read(env) },
         client,
@@ -95,7 +95,10 @@ fn assert_event_snapshot(env: &soroban_sdk::Env, snapshot_name: &str, topic_symb
     let event = events.iter().find(|(_, topics, _)| {
         // topics is a Vec<Val>; first element is the symbol.
         let expected: soroban_sdk::Val = soroban_sdk::Symbol::new(env, topic_symbol).into_val(env);
-        topics.first().map(|t| t == expected).unwrap_or(false)
+        topics
+            .first()
+            .map(|t| t.get_payload() == expected.get_payload())
+            .unwrap_or(false)
     });
 
     let event =
@@ -141,9 +144,7 @@ fn snapshot_event_stream_created() {
     let (token, _) = create_token(&env, &sponsor);
     mint_to(&env, &token, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None);
 
     assert_event_snapshot(&env, "event_stream_created.snap", "vc_create");
 }
@@ -164,11 +165,9 @@ fn snapshot_event_tokens_claimed() {
     let (token, _) = create_token(&env, &sponsor);
     mint_to(&env, &token, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None);
     advance_ledger(&env, 50); // reach cliff
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
 
     assert_event_snapshot(&env, "event_tokens_claimed.snap", "vc_claim");
 }
@@ -189,11 +188,9 @@ fn snapshot_event_stream_completed() {
     let (token, _) = create_token(&env, &sponsor);
     mint_to(&env, &token, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None);
     advance_ledger(&env, 500); // past end_ledger
-    client.claim_vested(&recipient).unwrap(); // full claim triggers vc_done
+    client.claim_vested(&recipient); // full claim triggers vc_done
 
     assert_event_snapshot(&env, "event_stream_completed.snap", "vc_done");
 }
@@ -214,10 +211,8 @@ fn snapshot_event_stream_cancelled() {
     let (token, _) = create_token(&env, &sponsor);
     mint_to(&env, &token, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None)
-        .unwrap();
-    client.cancel_stream(&sponsor, &recipient, &0).unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None);
+    client.cancel_stream(&sponsor, &recipient, &0);
 
     assert_event_snapshot(&env, "event_stream_cancelled.snap", "vc_cancel");
 }

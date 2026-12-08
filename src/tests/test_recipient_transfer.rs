@@ -31,7 +31,7 @@ fn test_transfer_recipient_success() {
 
     // New recipient can claim vested tokens after cliff
     advance_ledger(&env, 100);
-    let claimed = client.claim_vested(&new_recipient, &None);
+    let claimed = client.claim_vested(&new_recipient);
     assert_eq!(claimed, 1_000);
 }
 

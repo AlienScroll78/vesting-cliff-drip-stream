@@ -100,6 +100,6 @@ fn test_lifecycle_create_cliff_claim_complete() {
     assert_eq!(client.claimable_amount(&recipient), 0);
 
     // ── 5. NothingToClaim after the stream is fully claimed ───────────────────
-    let err = client.claim_vested(&recipient).unwrap_err();
+    let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
     assert_eq!(err, VestingError::NothingToClaim.into());
 }

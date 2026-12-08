@@ -50,7 +50,7 @@ fn test_zero_fee_recipient_gets_full_amount() {
 
     // Advance exactly to cliff.
     advance_ledger(&env, 50);
-    let claimed = client.claim_vested(&recipient, &None).unwrap();
+    let claimed = client.claim_vested(&recipient);
 
     // With 0 bps fee, recipient gets the full claimable amount.
     assert!(claimed > 0, "should have claimed something");
@@ -81,7 +81,7 @@ fn test_fee_100_bps_deducts_one_percent() {
 
     // Advance 1 ledger past cliff; claimed = 1 ledger × 100 = 100 tokens.
     advance_ledger(&env, 1);
-    let net = client.claim_vested(&recipient, &None).unwrap();
+    let net = client.claim_vested(&recipient);
 
     let treasury_balance = token_client.balance(&treasury);
     let recipient_balance = token_client.balance(&recipient);
@@ -110,7 +110,7 @@ fn test_fee_500_bps_max_fee() {
 
     // Advance 1 ledger past cliff; claimable = 200 tokens.
     advance_ledger(&env, 1);
-    let net = client.claim_vested(&recipient, &None).unwrap();
+    let net = client.claim_vested(&recipient);
 
     // fee = 200 * 500 / 10_000 = 10; net = 190
     assert_eq!(
@@ -171,7 +171,7 @@ fn test_get_fee_config_returns_configured_values() {
 
     client.set_fee(&admin, &250u32, &treasury);
 
-    let (fee_bps, config_treasury) = client.get_fee_config().unwrap();
+    let (fee_bps, config_treasury) = client.get_fee_config();
     assert_eq!(fee_bps, 250, "get_fee_config must return configured bps");
     assert_eq!(
         config_treasury, treasury,
@@ -185,7 +185,7 @@ fn test_get_fee_config_returns_zero_when_not_set() {
     let env = setup_env();
     let (client, _, _) = make_client_with_fee(&env, 0);
 
-    let (fee_bps, _) = client.get_fee_config().unwrap();
+    let (fee_bps, _) = client.get_fee_config();
     assert_eq!(
         fee_bps, 0,
         "get_fee_config must return 0 when no fee configured"
@@ -210,12 +210,12 @@ fn test_fee_applied_on_every_claim() {
 
     // First claim: 1 ledger × 1000 = 1000 tokens; fee = 10; net = 990.
     advance_ledger(&env, 1);
-    let net1 = client.claim_vested(&recipient, &None).unwrap();
+    let net1 = client.claim_vested(&recipient);
     assert_eq!(net1, 990);
 
     // Second claim: advance 10 more; 10 × 1000 = 10_000; fee = 100; net = 9_900.
     advance_ledger(&env, 10);
-    let net2 = client.claim_vested(&recipient, &None).unwrap();
+    let net2 = client.claim_vested(&recipient);
     assert_eq!(net2, 9_900);
 
     let total_treasury = token_client.balance(&treasury);

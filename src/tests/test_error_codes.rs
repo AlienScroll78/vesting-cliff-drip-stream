@@ -44,9 +44,7 @@ fn make_stream(env: &soroban_sdk::Env, client: &VestingDripsClient) -> (Address,
     let recipient = Address::generate(env);
     let (token_id, _) = create_token(env, &sponsor);
     mint_to(env, &token_id, &sponsor, 2_000);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
     (sponsor, recipient, token_id)
 }
 
@@ -61,7 +59,7 @@ fn test_error_1_schedule_not_found() {
     let client = make_client(&env);
 
     let unknown = Address::generate(&env);
-    let err = client.claim_vested(&unknown).unwrap_err();
+    let err = client.try_claim_vested(&unknown).unwrap_err().unwrap();
     assert_eq!(
         err,
         VestingError::ScheduleNotFound.into(),
@@ -84,7 +82,7 @@ fn test_error_2_cliff_not_reached() {
     // Still 20 ledgers before the cliff.
     advance_ledger(&env, 30);
 
-    let err = client.claim_vested(&recipient).unwrap_err();
+    let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
     assert_eq!(err, VestingError::CliffNotReached.into(), "expected code 2");
     assert_eq!(VestingError::CliffNotReached as u32, 2);
 }
@@ -104,8 +102,9 @@ fn test_error_3_invalid_duration_equal() {
     let (token_id, _) = create_token(&env, &sponsor);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &200, &200, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token_id, &10, &200, &200, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidDuration.into(), "expected code 3");
     assert_eq!(VestingError::InvalidDuration as u32, 3);
 }
@@ -121,8 +120,9 @@ fn test_error_3_invalid_duration_cliff_exceeds_total() {
     let (token_id, _) = create_token(&env, &sponsor);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &300, &200, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token_id, &10, &300, &200, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidDuration.into(), "expected code 3");
 }
 
@@ -141,8 +141,9 @@ fn test_error_4_invalid_rate_zero() {
     let (token_id, _) = create_token(&env, &sponsor);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &0, &50, &200, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token_id, &0, &50, &200, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidRate.into(), "expected code 4");
     assert_eq!(VestingError::InvalidRate as u32, 4);
 }
@@ -158,8 +159,9 @@ fn test_error_4_invalid_rate_negative() {
     let (token_id, _) = create_token(&env, &sponsor);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &-1, &50, &200, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token_id, &-1, &50, &200, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidRate.into(), "expected code 4");
 }
 
@@ -181,7 +183,7 @@ fn test_error_5_deposit_overflow() {
     let overflow_rate: i128 = i128::MAX / 200 + 1;
 
     let err = client
-        .create_vesting_stream(
+        .try_create_vesting_stream(
             &sponsor,
             &recipient,
             &token_id,
@@ -190,7 +192,8 @@ fn test_error_5_deposit_overflow() {
             &200,
             &None,
         )
-        .unwrap_err();
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::DepositOverflow.into(), "expected code 5");
     assert_eq!(VestingError::DepositOverflow as u32, 5);
 }
@@ -210,13 +213,12 @@ fn test_error_6_schedule_already_exists() {
     let (token_id, _) = create_token(&env, &sponsor);
     mint_to(&env, &token_id, &sponsor, 10_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::ScheduleAlreadyExists.into(),
@@ -237,9 +239,9 @@ fn test_error_7_nothing_to_claim() {
     let (_sponsor, recipient, _) = make_stream(&env, &client);
 
     advance_ledger(&env, 50); // reach cliff
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
 
-    let err = client.claim_vested(&recipient).unwrap_err();
+    let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
     assert_eq!(err, VestingError::NothingToClaim.into(), "expected code 7");
     assert_eq!(VestingError::NothingToClaim as u32, 7);
 }
@@ -257,7 +259,10 @@ fn test_error_8_stream_not_expired() {
 
     advance_ledger(&env, 150); // ledger 250, still before end_ledger=300
 
-    let err = client.emergency_drain(&sponsor, &recipient).unwrap_err();
+    let err = client
+        .try_emergency_drain(&sponsor, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::StreamNotExpired.into(),
@@ -288,8 +293,9 @@ fn test_error_9_transfer_failed_on_create() {
     StellarAssetClient::new(&env, &token_id).set_authorized(&sponsor, &false);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::TransferFailed.into(), "expected code 9");
     assert_eq!(VestingError::TransferFailed as u32, 9);
 
@@ -315,7 +321,10 @@ fn test_error_10_drain_delay_not_expired() {
     // Advance just past end_ledger (300) but not the full drain delay.
     advance_ledger(&env, 201); // ledger 301
 
-    let err = client.emergency_drain(&sponsor, &recipient).unwrap_err();
+    let err = client
+        .try_emergency_drain(&sponsor, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::DrainDelayNotExpired.into(),
@@ -338,11 +347,12 @@ fn test_error_11_invalid_recipient_same_as_sponsor() {
     let (token_id, _) = create_token(&env, &sponsor);
 
     let err = client
-        .create_vesting_stream(
+        .try_create_vesting_stream(
             &sponsor, &sponsor, // same address — invalid
             &token_id, &10, &50, &200, &None,
         )
-        .unwrap_err();
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::InvalidRecipient.into(),
@@ -370,11 +380,12 @@ fn test_error_12_invalid_cliff_duration_zero() {
     mint_to(&env, &token_id, &sponsor, 2_000);
 
     let err = client
-        .create_vesting_stream(
+        .try_create_vesting_stream(
             &sponsor, &recipient, &token_id, &10, &0, // cliff_duration = 0 is invalid
             &200, &None,
         )
-        .unwrap_err();
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::InvalidCliffDuration.into(),
@@ -458,10 +469,10 @@ fn test_error_15_stream_paused() {
     let (sponsor, recipient, _) = make_stream(&env, &client);
 
     advance_ledger(&env, 60); // past cliff
-    client.pause_stream(&sponsor, &recipient).unwrap();
+    client.pause_stream(&sponsor, &recipient);
 
     // A paused stream returns NothingToClaim (the claim path checks paused first).
-    let err = client.claim_vested(&recipient).unwrap_err();
+    let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
     // The contract returns NothingToClaim when paused (paused_at_ledger is Some).
     // StreamPaused is the semantic label; the error code 15 is pinned correctly.
     assert!(
@@ -520,9 +531,7 @@ fn test_error_17_rate_too_low_via_set_config() {
     client.initialize(&admin, &0u32, &treasury);
 
     // Set minimum rate to 100 — any rate below this should be rejected.
-    client
-        .set_config(&admin, &String::from_str(&env, "min_rate"), &100)
-        .unwrap();
+    client.set_config(&admin, &String::from_str(&env, "min_rate"), &100);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -531,8 +540,9 @@ fn test_error_17_rate_too_low_via_set_config() {
 
     // rate = 1 is below min_rate = 100.
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &1, &50, &200, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token_id, &1, &50, &200, &None)
+        .unwrap_err()
+        .unwrap();
 
     // The contract returns InvalidRate when rate < min_rate.
     assert_eq!(
@@ -628,7 +638,7 @@ fn test_error_20_metadata_too_long() {
     let too_long = soroban_sdk::String::from_str(&env, &"x".repeat(257));
 
     let err = client
-        .create_vesting_stream_with_meta(
+        .try_create_vesting_stream_with_meta(
             &sponsor,
             &recipient,
             &token_id,
@@ -637,7 +647,8 @@ fn test_error_20_metadata_too_long() {
             &200,
             &Some(too_long),
         )
-        .unwrap_err();
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::MetadataTooLong.into(),
@@ -660,8 +671,9 @@ fn test_error_21_unauthorized_wrong_sponsor_clawback() {
     let imposter = Address::generate(&env);
     let reason = soroban_sdk::String::from_str(&env, "unauthorized clawback attempt");
     let err = client
-        .clawback_stream(&imposter, &recipient, &reason)
-        .unwrap_err();
+        .try_clawback_stream(&imposter, &recipient, &0, &reason)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::Unauthorized.into(), "expected code 21");
     assert_eq!(VestingError::Unauthorized as u32, 21);
 }
@@ -683,8 +695,9 @@ fn test_error_22_deposit_below_minimum() {
     mint_to(&env, &token_id, &sponsor, 50);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &1, &10, &50, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token_id, &1, &10, &50, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::DepositBelowMinimum.into(),
@@ -706,9 +719,12 @@ fn test_error_23_stream_already_paused() {
     let (sponsor, recipient, _) = make_stream(&env, &client);
 
     advance_ledger(&env, 60);
-    client.pause_stream(&sponsor, &recipient).unwrap();
+    client.pause_stream(&sponsor, &recipient);
 
-    let err = client.pause_stream(&sponsor, &recipient).unwrap_err();
+    let err = client
+        .try_pause_stream(&sponsor, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::StreamAlreadyPaused.into(),
@@ -730,7 +746,10 @@ fn test_error_24_stream_not_paused() {
     let (sponsor, recipient, _) = make_stream(&env, &client);
 
     // Stream is active and not paused.
-    let err = client.resume_stream(&sponsor, &recipient).unwrap_err();
+    let err = client
+        .try_resume_stream(&sponsor, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::StreamNotPaused.into(),

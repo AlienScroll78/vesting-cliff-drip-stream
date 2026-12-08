@@ -26,7 +26,7 @@
 #![cfg(test)]
 
 use soroban_sdk::{
-    testutils::{Address as _, LedgerInfo},
+    testutils::{Address as _, Ledger, LedgerInfo},
     Address, Env, String as SorobanString,
 };
 
@@ -88,16 +88,14 @@ fn create_stream_then_revoke_mock() -> (Env, Address, Address, Address, Address)
     // Initialize the contract (required before any stream can be created).
     let admin = Address::generate(&env);
     let treasury = Address::generate(&env);
-    client.initialize(&admin, &0u32, &treasury).unwrap();
+    client.initialize(&admin, &0u32, &treasury);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
     let (token_id, _) = create_token(&env, &sponsor);
     mint_to(&env, &token_id, &sponsor, 1_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &10, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &10, &100, &None);
 
     // Advance past cliff (cliff_ledger = start(100) + cliff_dur(10) = 110).
     env.ledger().set(LedgerInfo {
@@ -172,7 +170,7 @@ fn test_auth_security_cancel_stream_non_sponsor_panics() {
     let attacker = Address::generate(&env);
 
     // Panics: attacker.require_auth() is not satisfied.
-    let _ = client.cancel_stream(&attacker, &recipient);
+    let _ = client.cancel_stream(&attacker, &recipient, &0);
 }
 
 /// **Auth requirement**: `cancel_stream` checks that the caller is the
@@ -192,7 +190,7 @@ fn test_auth_security_cancel_stream_recipient_as_sponsor_panics() {
 
     // Recipient passes themselves as sponsor. No auth grant for recipient
     // acting as sponsor → panics.
-    let _ = client.cancel_stream(&recipient, &recipient);
+    let _ = client.cancel_stream(&recipient, &recipient, &0);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -220,7 +218,7 @@ fn test_auth_security_clawback_stream_non_sponsor_panics() {
     let reason = SorobanString::from_str(&env, "fraudulent clawback attempt");
 
     // No auth mocked → panics at attacker.require_auth() inside clawback_stream.
-    let _ = client.clawback_stream(&attacker, &victim_recipient, &reason);
+    let _ = client.clawback_stream(&attacker, &victim_recipient, &0, &reason);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -301,16 +299,14 @@ fn test_auth_security_replay_stale_auth_panics() {
 
     let admin = Address::generate(&env);
     let treasury = Address::generate(&env);
-    client.initialize(&admin, &0u32, &treasury).unwrap();
+    client.initialize(&admin, &0u32, &treasury);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
     let (token_id, _) = create_token(&env, &sponsor);
     mint_to(&env, &token_id, &sponsor, 1_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &10, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &10, &100, &None);
 
     // Phase 2: revoke the mocked auth — simulates the transaction window closing.
     // Any further auth checks will now be enforced without mocking.
@@ -319,5 +315,5 @@ fn test_auth_security_replay_stale_auth_panics() {
     // Phase 3 (replay attempt): try to cancel the stream using the now-expired
     // auth grant. The `require_auth()` on sponsor panics because the mock was
     // cleared — proof that auth is not persistent across invocations.
-    let _ = client.cancel_stream(&sponsor, &recipient);
+    let _ = client.cancel_stream(&sponsor, &recipient, &0);
 }

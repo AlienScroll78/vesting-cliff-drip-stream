@@ -31,7 +31,7 @@ fn test_claim_vested_acquires_and_releases_lock() {
     advance_ledger(&env, 60);
 
     // Should succeed — no pre-existing lock.
-    let claimed = client.claim_vested(&recipient, &None);
+    let claimed = client.claim_vested(&recipient);
     assert_eq!(claimed, 600, "expected 60 ledgers × 10 rate = 600");
 
     // Schedule still present (stream not fully consumed).
@@ -65,15 +65,15 @@ fn test_sequential_claims_all_succeed() {
     create_vesting_stream(&env, &client, &sponsor, &recipient, 10, 50, 200);
 
     advance_ledger(&env, 60); // past cliff
-    let c1 = client.claim_vested(&recipient, &None);
+    let c1 = client.claim_vested(&recipient);
     assert_eq!(c1, 600);
 
     advance_ledger(&env, 40);
-    let c2 = client.claim_vested(&recipient, &None);
+    let c2 = client.claim_vested(&recipient);
     assert_eq!(c2, 400);
 
     advance_ledger(&env, 200); // past end_ledger
-    let c3 = client.claim_vested(&recipient, &None);
+    let c3 = client.claim_vested(&recipient);
     assert_eq!(c3, 1_000); // remaining dust collected
 
     // Stream fully consumed — schedule auto-cleaned.
@@ -96,9 +96,7 @@ fn test_cancel_after_cliff_both_transfers_succeed() {
 
     let token_client = soroban_sdk::token::TokenClient::new(&env, &token_id);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Advance 100 ledgers past cliff (cliff at 150, now 200).
     advance_ledger(&env, 100);

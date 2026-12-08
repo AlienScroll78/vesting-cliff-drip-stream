@@ -44,17 +44,15 @@ fn setup_stream_fixture<'a>(
     let total_deposit = (TOTAL_DURATION as i128) * RATE;
     let (token_id, _) = setup_token(env, &sponsor, total_deposit);
 
-    client
-        .create_vesting_stream(
-            &sponsor,
-            &recipient,
-            &token_id,
-            &RATE,
-            &CLIFF_DURATION,
-            &TOTAL_DURATION,
-            &None,
-        )
-        .unwrap();
+    client.create_vesting_stream(
+        &sponsor,
+        &recipient,
+        &token_id,
+        &RATE,
+        &CLIFF_DURATION,
+        &TOTAL_DURATION,
+        &None,
+    );
 
     let cliff_ledger = START_LEDGER + CLIFF_DURATION;
     let end_ledger = START_LEDGER + TOTAL_DURATION;
@@ -145,16 +143,13 @@ fn test_claim_vested_boundary_kills_cliff_not_reached_mutant() {
     // 1. At cliff - 1 (ledger 149): claim fails with CliffNotReached
     advance_ledger(&env, CLIFF_DURATION - 1);
     assert_eq!(env.ledger().sequence(), cliff_ledger - 1);
-    let err = client
-        .try_claim_vested(&recipient, &None)
-        .unwrap_err()
-        .unwrap();
+    let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
     assert_eq!(err, VestingError::CliffNotReached);
 
     // 2. At cliff exact (ledger 150): claim succeeds (kills `<` -> `<=`)
     advance_ledger(&env, 1);
     assert_eq!(env.ledger().sequence(), cliff_ledger);
-    let claimed = client.claim_vested(&recipient, &None);
+    let claimed = client.claim_vested(&recipient);
     let expected_claim = (CLIFF_DURATION as i128) * RATE;
     assert_eq!(
         claimed, expected_claim,
@@ -241,7 +236,7 @@ fn test_get_claimable_batch_boundary_kills_batch_mutant() {
     advance_ledger(&env, CLIFF_DURATION - 1);
     assert_eq!(env.ledger().sequence(), cliff_ledger - 1);
     let batch_pre = client.get_claimable_batch(&recipients);
-    assert_eq!(batch_pre.get(0).unwrap(), 0);
+    assert_eq!(batch_pre.get(0).unwrap().1, 0);
 
     // 2. At cliff exact: batch returns accrued amount (kills `>=` -> `>`)
     advance_ledger(&env, 1);
@@ -249,7 +244,7 @@ fn test_get_claimable_batch_boundary_kills_batch_mutant() {
     let batch_cliff = client.get_claimable_batch(&recipients);
     let expected = (CLIFF_DURATION as i128) * RATE;
     assert_eq!(
-        batch_cliff.get(0).unwrap(),
+        batch_cliff.get(0).unwrap().1,
         expected,
         "get_claimable_batch at cliff exact must return accrued tokens (kills >= to > mutant)"
     );

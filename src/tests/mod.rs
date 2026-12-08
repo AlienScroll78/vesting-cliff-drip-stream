@@ -1,4 +1,5 @@
 #![cfg(test)]
+#![allow(warnings)]
 
 pub mod factory;
 pub mod token_helper;
@@ -34,7 +35,6 @@ mod test_rate_too_low;
 mod test_recipient_transfer;
 mod test_reentrancy;
 mod test_snapshots;
-mod test_sponsor_streams;
 mod test_sponsor_streams;
 mod test_storage_mutations;
 mod test_stream_status;

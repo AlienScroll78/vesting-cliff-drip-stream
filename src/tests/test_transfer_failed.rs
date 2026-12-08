@@ -50,8 +50,9 @@ fn test_create_transfer_failed_no_schedule_written() {
     freeze_account(&env, &token_id, &sponsor);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
+        .unwrap_err()
+        .unwrap();
 
     assert_eq!(err, VestingError::TransferFailed.into());
 
@@ -84,9 +85,7 @@ fn test_claim_transfer_failed_schedule_not_mutated() {
 
     // rate=10, cliff=50, total=200 → deposit=2000; cliff_ledger=150
     mint_to(&env, &token_id, &sponsor, 2_000);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Advance past the cliff.
     advance_ledger(&env, 60); // ledger 160
@@ -97,7 +96,7 @@ fn test_claim_transfer_failed_schedule_not_mutated() {
     // Freeze the recipient so the outbound transfer will be rejected.
     freeze_account(&env, &token_id, &recipient);
 
-    let err = client.claim_vested(&recipient).unwrap_err();
+    let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
     assert_eq!(err, VestingError::TransferFailed.into());
 
     // Schedule must be untouched — last_claimed_ledger not advanced.
@@ -128,16 +127,14 @@ fn test_claim_final_transfer_failed_schedule_preserved() {
 
     // rate=10, cliff=50, total=100 → deposit=1000; end_ledger=200
     mint_to(&env, &token_id, &sponsor, 1_000);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &100, &None);
 
     // Advance past end of stream.
     advance_ledger(&env, 110); // ledger 210, past end_ledger=200
 
     freeze_account(&env, &token_id, &recipient);
 
-    let err = client.claim_vested(&recipient).unwrap_err();
+    let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
     assert_eq!(err, VestingError::TransferFailed.into());
 
     // Schedule must still exist — not removed on transfer failure.
@@ -169,9 +166,7 @@ fn test_cancel_recipient_frozen_schedule_not_removed() {
 
     // rate=10, cliff=50, total=200 → deposit=2000; cliff_ledger=150
     mint_to(&env, &token_id, &sponsor, 2_000);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Advance past the cliff so recipient has a non-zero share.
     advance_ledger(&env, 60); // ledger 160
@@ -179,7 +174,10 @@ fn test_cancel_recipient_frozen_schedule_not_removed() {
     // Freeze the recipient.
     freeze_account(&env, &token_id, &recipient);
 
-    let err = client.cancel_stream(&sponsor, &recipient, &0).unwrap_err();
+    let err = client
+        .try_cancel_stream(&sponsor, &recipient, &0)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::TransferFailed.into());
 
     // Schedule must still be present — cancel did not commit.
@@ -209,16 +207,17 @@ fn test_cancel_before_cliff_sponsor_frozen_schedule_not_removed() {
 
     // rate=10, cliff=50, total=200 → deposit=2000; cliff_ledger=150
     mint_to(&env, &token_id, &sponsor, 2_000);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Still before cliff (ledger 100 < cliff_ledger 150).
 
     // Freeze the sponsor so the refund transfer will fail.
     freeze_account(&env, &token_id, &sponsor);
 
-    let err = client.cancel_stream(&sponsor, &recipient, &0).unwrap_err();
+    let err = client
+        .try_cancel_stream(&sponsor, &recipient, &0)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::TransferFailed.into());
 
     // Schedule must be intact — nothing was removed.

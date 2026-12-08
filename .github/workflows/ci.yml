@@ -84,8 +84,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        # Exclude db-tests: it targets the host, not WASM.
-        run: cargo clippy --all-targets --all-features --exclude db-tests -- -D warnings
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: Setup Node for JSON log lint
         uses: actions/setup-node@v4

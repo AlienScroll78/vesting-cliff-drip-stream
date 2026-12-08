@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use soroban_sdk::{Address, Env};
+use soroban_sdk::{testutils::Address as _, Address, Env};
 
 use crate::{
     error::VestingError,
@@ -19,8 +19,7 @@ fn test_cancel_before_cliff_full_refund() {
 
     stream
         .client
-        .cancel_stream(&addrs.sponsor, &addrs.recipient)
-        .unwrap();
+        .cancel_stream(&addrs.sponsor, &addrs.recipient, &0);
 
     // Schedule is gone.
     assert!(stream.client.get_schedule(&addrs.recipient).is_none());
@@ -35,8 +34,7 @@ fn test_cancel_after_cliff_splits_tokens() {
 
     stream
         .client
-        .cancel_stream(&addrs.sponsor, &addrs.recipient)
-        .unwrap();
+        .cancel_stream(&addrs.sponsor, &addrs.recipient, &0);
 
     // Schedule is removed.
     assert!(stream.client.get_schedule(&addrs.recipient).is_none());
@@ -53,8 +51,9 @@ fn test_cancel_nonexistent_stream_fails() {
 
     let err = stream
         .client
-        .cancel_stream(&unknown_sponsor, &unknown_recipient)
-        .unwrap_err();
+        .try_cancel_stream(&unknown_sponsor, &unknown_recipient, &0)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::ScheduleNotFound.into());
 }
 

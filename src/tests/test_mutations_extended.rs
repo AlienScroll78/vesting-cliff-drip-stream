@@ -50,9 +50,7 @@ fn make_stream(
     let (token, _) = create_token(&env, &sponsor);
     mint_to(&env, &token, &sponsor, rate * total as i128);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &rate, &cliff, &total, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &rate, &cliff, &total, &None);
 
     (env, contract_id, client, sponsor, recipient, token)
 }
@@ -69,8 +67,9 @@ fn me01_drain_rejects_before_end_ledger() {
     assert_eq!(env.ledger().sequence(), 119);
 
     let err = client
-        .drain_expired_stream(&sponsor, &recipient)
-        .unwrap_err();
+        .try_drain_expired_stream(&sponsor, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::StreamNotExpired.into());
 }
 
@@ -85,8 +84,9 @@ fn me02_drain_rejects_before_drain_delay() {
     advance_ledger(&env, 50); // ledger 150: past end but not drain delay
 
     let err = client
-        .drain_expired_stream(&sponsor, &recipient)
-        .unwrap_err();
+        .try_drain_expired_stream(&sponsor, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::DrainDelayNotExpired.into());
 }
 
@@ -178,7 +178,7 @@ fn me08_get_stats_remaining_decreases_after_claim() {
     let (env, _, client, _, recipient, _) = make_stream(10, 10, 100);
 
     advance_ledger(&env, 10); // reach cliff at 110
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
 
     let stats = client.get_stats(&recipient).unwrap();
     assert_eq!(stats.total_claimed, 100); // 10 × 10
@@ -192,9 +192,12 @@ fn me08_get_stats_remaining_decreases_after_claim() {
 fn me09_double_pause_returns_already_paused() {
     let (env, _, client, sponsor, recipient, _) = make_stream(10, 10, 100);
 
-    client.pause_stream(&sponsor, &recipient).unwrap();
+    client.pause_stream(&sponsor, &recipient);
 
-    let err = client.pause_stream(&sponsor, &recipient).unwrap_err();
+    let err = client
+        .try_pause_stream(&sponsor, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::StreamAlreadyPaused.into());
 }
 
@@ -205,7 +208,10 @@ fn me09_double_pause_returns_already_paused() {
 fn me10_resume_active_stream_returns_not_paused() {
     let (env, _, client, sponsor, recipient, _) = make_stream(10, 10, 100);
 
-    let err = client.resume_stream(&sponsor, &recipient).unwrap_err();
+    let err = client
+        .try_resume_stream(&sponsor, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::StreamNotPaused.into());
 }
 
@@ -217,9 +223,9 @@ fn me11_claim_on_paused_stream_returns_nothing_to_claim() {
     let (env, _, client, sponsor, recipient, _) = make_stream(10, 10, 100);
 
     advance_ledger(&env, 10); // reach cliff
-    client.pause_stream(&sponsor, &recipient).unwrap();
+    client.pause_stream(&sponsor, &recipient);
 
-    let err = client.claim_vested(&recipient).unwrap_err();
+    let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
     assert_eq!(err, VestingError::NothingToClaim.into());
 }
 
@@ -232,10 +238,10 @@ fn me12_resume_shifts_end_and_cliff_by_pause_duration() {
     // start=100, cliff=120, end=200
 
     advance_ledger(&env, 10); // ledger 110 — pause here
-    client.pause_stream(&sponsor, &recipient).unwrap();
+    client.pause_stream(&sponsor, &recipient);
 
     advance_ledger(&env, 10); // ledger 120 — resume here; paused for 10
-    client.resume_stream(&sponsor, &recipient).unwrap();
+    client.resume_stream(&sponsor, &recipient);
 
     let sched = client.get_schedule(&recipient).unwrap();
     assert_eq!(sched.cliff_ledger, 130); // 120 + 10
@@ -256,7 +262,10 @@ fn me13_cancel_nonexistent_stream_returns_not_found() {
     let sponsor = Address::generate(&env);
     let nobody = Address::generate(&env);
 
-    let err = client.cancel_stream(&sponsor, &nobody).unwrap_err();
+    let err = client
+        .try_cancel_stream(&sponsor, &nobody, &0)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::ScheduleNotFound.into());
 }
 
@@ -271,8 +280,9 @@ fn me14a_clawback_256_byte_reason_does_not_trigger_reason_too_long() {
     // (It will fail with TokenDoesNotSupportClawback, which is fine.)
     let reason = soroban_sdk::String::from_str(&env, &"x".repeat(256));
     let err = client
-        .clawback_stream(&sponsor, &recipient, &reason)
-        .unwrap_err();
+        .try_clawback_stream(&sponsor, &recipient, &0, &reason)
+        .unwrap_err()
+        .unwrap();
 
     assert_ne!(
         err,
@@ -287,8 +297,9 @@ fn me14b_clawback_257_byte_reason_returns_reason_too_long() {
 
     let reason = soroban_sdk::String::from_str(&env, &"x".repeat(257));
     let err = client
-        .clawback_stream(&sponsor, &recipient, &reason)
-        .unwrap_err();
+        .try_clawback_stream(&sponsor, &recipient, &0, &reason)
+        .unwrap_err()
+        .unwrap();
 
     assert_eq!(err, VestingError::ReasonTooLong.into());
 }
@@ -303,7 +314,7 @@ fn me15_version_counter_increments_on_claim() {
     let v_before = client.get_schedule(&recipient).unwrap().version;
 
     advance_ledger(&env, 10); // reach cliff
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
 
     let v_after = client.get_schedule(&recipient).unwrap().version;
     assert_eq!(v_after, v_before + 1);
@@ -318,7 +329,7 @@ fn me16_schedule_removed_after_full_claim_at_end() {
     // end_ledger = 120
 
     advance_ledger(&env, 25); // past end
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
 
     assert!(client.get_schedule(&recipient).is_none());
 }
@@ -333,7 +344,7 @@ fn me17_claimable_amount_is_zero_when_paused() {
     advance_ledger(&env, 10); // reach cliff
     assert!(client.claimable_amount(&recipient) > 0);
 
-    client.pause_stream(&sponsor, &recipient).unwrap();
+    client.pause_stream(&sponsor, &recipient);
     assert_eq!(client.claimable_amount(&recipient), 0);
 }
 
@@ -367,13 +378,14 @@ fn me19_deposit_one_below_custom_minimum_rejected() {
     let recipient = Address::generate(&env);
     let (token, _) = create_token(&env, &sponsor);
 
-    client.set_min_deposit(&admin, &500).unwrap();
+    client.set_min_deposit(&admin, &500);
 
     // rate=4, total=100 → deposit=400, one-below-minimum boundary
     mint_to(&env, &token, &sponsor, 400);
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &4, &10, &100, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &4, &10, &100, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::DepositBelowMinimum.into());
 }
 
@@ -394,8 +406,9 @@ fn me20_sponsor_equal_to_recipient_rejected() {
     mint_to(&env, &token, &sponsor, 1_000);
 
     let err = client
-        .create_vesting_stream(&sponsor, &sponsor, &token, &10, &10, &100, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &sponsor, &token, &10, &10, &100, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidRecipient.into());
 }
 
@@ -408,7 +421,7 @@ fn me21_last_claimed_ledger_set_to_current_after_claim() {
     // cliff at 110
 
     advance_ledger(&env, 15); // ledger 115
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
 
     let sched = client.get_schedule(&recipient).unwrap();
     assert_eq!(sched.last_claimed_ledger, 115);
@@ -421,6 +434,6 @@ fn me21_last_claimed_ledger_set_to_current_after_claim() {
 fn me22_schedule_removed_after_cancel() {
     let (env, _, client, sponsor, recipient, _) = make_stream(10, 10, 100);
 
-    client.cancel_stream(&sponsor, &recipient).unwrap();
+    client.cancel_stream(&sponsor, &recipient, &0);
     assert!(client.get_schedule(&recipient).is_none());
 }

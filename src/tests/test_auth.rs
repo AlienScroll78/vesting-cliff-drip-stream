@@ -210,8 +210,7 @@ client.initialize(&_adm, &0u32, &_trs);
 
     // No auth mocked — panics when sponsor.require_auth() is enforced.
     client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &10, &100, &None)
-        .unwrap();
+        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &10, &100, &None);
 }
 
 /// The recipient cannot create a stream by passing themselves as the sponsor.
@@ -232,7 +231,7 @@ fn test_create_stream_recipient_as_sponsor_panics() {
     mint_to(&env, &token_id, &real_sponsor, 1_000);
 
     // Calling claim_vested as recipient without auth → panics
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
 }
 
 /// The sponsor cannot claim tokens on behalf of the recipient.
@@ -243,7 +242,7 @@ fn test_claim_vested_sponsor_cannot_claim_as_recipient_panics() {
 
     // Sponsor's auth was only mocked during stream creation (now expired).
     // Claiming as recipient without mocked auth → panics.
-    client.claim_vested(&recipient, &None).unwrap();
+    client.claim_vested(&recipient);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -258,7 +257,7 @@ fn test_cancel_stream_attacker_as_third_party_panics() {
 
     let attacker = Address::generate(&env);
     // attacker's auth is not mocked → panics.
-    client.cancel_stream(&attacker, &recipient, &0).unwrap();
+    client.cancel_stream(&attacker, &recipient, &0);
 }
 
 /// The recipient cannot cancel their own stream (only the sponsor can).
@@ -268,5 +267,5 @@ fn test_cancel_stream_recipient_cannot_cancel_panics() {
     let (_env, client, _sponsor, recipient, _token_id) = setup_single_stream_then_strict();
 
     // Claiming as recipient without mocked auth → panics
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
 }

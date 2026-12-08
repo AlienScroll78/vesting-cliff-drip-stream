@@ -51,7 +51,7 @@ fn test_errors_16_batch_too_large_when_batch_exceeds_twenty() {
 
     let err = client
         .try_get_claimable_batch(&recipients)
-        .unwrap_err()
+        .unwrap_err().unwrap()
         .unwrap_err();
 
     assert_eq!(err, VestingError::BatchTooLarge);
@@ -91,7 +91,7 @@ fn test_errors_27_invalid_token_when_token_is_not_sac() {
 
     let err = client
         .try_create_vesting_stream(&sponsor, &recipient, &fake_token, &10, &50, &200, &None)
-        .unwrap_err()
+        .unwrap_err().unwrap()
         .unwrap_err();
 
     assert_eq!(err, VestingError::InvalidToken.into());
@@ -129,7 +129,7 @@ fn test_errors_25_version_overflow_when_version_is_max() {
 
     advance_ledger(&env, 60); // past cliff
 
-    let err = client.claim_vested(&recipient).unwrap_err();
+    let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
     assert_eq!(err, VestingError::VersionOverflow.into());
     assert_eq!(VestingError::VersionOverflow as u32, 25);
 }

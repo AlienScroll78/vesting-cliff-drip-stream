@@ -32,16 +32,15 @@ fn make_stream(
     Address,
     Address,
 ) {
-    let env = setup_env();
-    let (cid, client) = register_contract(&env);
-    let sponsor = Address::generate(&env);
-    let recipient = Address::generate(&env);
-    let (token, _) = create_token(&env, &sponsor);
-    mint_to(&env, &token, &sponsor, rate * total as i128);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &rate, &cliff, &total, &None)
-        .unwrap();
-    (env, cid, client, sponsor, recipient, token)
+    let env_ref: &'static soroban_sdk::Env =
+        std::boxed::Box::leak(std::boxed::Box::new(setup_env()));
+    let (cid, client) = register_contract(env_ref);
+    let sponsor = Address::generate(env_ref);
+    let recipient = Address::generate(env_ref);
+    let (token, _) = create_token(env_ref, &sponsor);
+    mint_to(env_ref, &token, &sponsor, rate * total as i128);
+    client.create_vesting_stream(&sponsor, &recipient, &token, &rate, &cliff, &total, &None);
+    (env_ref.clone(), cid, client, sponsor, recipient, token)
 }
 
 // ── MS01: claimable_amount — `current < cliff` boundary ──────────────────────
@@ -78,7 +77,7 @@ fn ms03_claimable_amount_after_partial_claim_uses_last_claimed() {
     let (env, _, client, _, recipient, _) = make_stream(10, 20, 200);
     // cliff at 120; advance 20 ledgers to cliff, claim
     advance_ledger(&env, 20);
-    let first = client.claim_vested(&recipient).unwrap();
+    let first = client.claim_vested(&recipient);
     assert_eq!(first, 200); // 20 × 10
 
     // Now 30 more ledgers (no claim)
@@ -95,7 +94,7 @@ fn ms04_claimable_at_end_accounts_for_prior_claims() {
     let (env, _, client, _, recipient, _) = make_stream(10, 10, 50);
     // cliff at 110; advance 10 ledgers
     advance_ledger(&env, 10);
-    let first = client.claim_vested(&recipient).unwrap();
+    let first = client.claim_vested(&recipient);
     assert_eq!(first, 100); // 10 × 10
 
     // Advance past end (end_ledger = 100 + 50 = 150; advance 200 total)
@@ -138,7 +137,7 @@ fn ms07_claim_at_exact_cliff_succeeds() {
     // cliff_ledger = 100 + 15 = 115
     advance_ledger(&env, 15);
     assert_eq!(env.ledger().sequence(), 115);
-    let claimed = client.claim_vested(&recipient).unwrap();
+    let claimed = client.claim_vested(&recipient);
     assert_eq!(claimed, 105); // 15 × 7
     assert_eq!(token_client.balance(&recipient), 105);
 }
@@ -152,7 +151,7 @@ fn ms07_claim_at_exact_cliff_succeeds() {
 fn ms08_second_claim_same_ledger_returns_nothing_to_claim() {
     let (env, _, client, _, recipient, _) = make_stream(10, 10, 100);
     advance_ledger(&env, 10);
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
 
     // No ledger advance — claimable == 0 → must return NothingToClaim
     let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
@@ -169,17 +168,17 @@ fn ms09_schedule_persists_during_stream_removed_at_end() {
 
     // Claim at cliff (105) — schedule must still be present
     advance_ledger(&env, 5);
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
     assert!(client.get_schedule(&recipient).is_some());
 
     // Claim before end (115) — still present
     advance_ledger(&env, 10);
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
     assert!(client.get_schedule(&recipient).is_some());
 
     // Claim at end (120) — must be removed
     advance_ledger(&env, 5);
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
     assert!(client.get_schedule(&recipient).is_none());
 }
 
@@ -195,14 +194,12 @@ fn ms10_cancel_at_exact_cliff_pays_accrued_tokens() {
     let (token, token_client) = create_token(&env, &sponsor);
     // rate=10, cliff=40, total=200 → deposit=2000; cliff at 140
     mint_to(&env, &token, &sponsor, 2_000);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &40, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &40, &200, &None);
 
     // Advance exactly to cliff
     advance_ledger(&env, 40);
     assert_eq!(env.ledger().sequence(), 140);
-    client.cancel_stream(&sponsor, &recipient).unwrap();
+    client.cancel_stream(&sponsor, &recipient, &0);
 
     // earned = 40 ledgers × 10 = 400; refund = 160 × 10 = 1600
     assert_eq!(token_client.balance(&recipient), 400);
@@ -222,13 +219,11 @@ fn ms11_cancel_one_before_cliff_full_refund() {
     let (token, token_client) = create_token(&env, &sponsor);
     // rate=10, cliff=40, total=200 → deposit=2000
     mint_to(&env, &token, &sponsor, 2_000);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &40, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &40, &200, &None);
 
     // One ledger before cliff (ledger 139)
     advance_ledger(&env, 39);
-    client.cancel_stream(&sponsor, &recipient).unwrap();
+    client.cancel_stream(&sponsor, &recipient, &0);
 
     // Full refund to sponsor; recipient gets nothing
     assert_eq!(token_client.balance(&recipient), 0);
@@ -247,13 +242,11 @@ fn ms12_cancel_past_end_gives_all_tokens_to_recipient() {
     let (token, token_client) = create_token(&env, &sponsor);
     // rate=10, cliff=10, total=50 → deposit=500; end_ledger=150
     mint_to(&env, &token, &sponsor, 500);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &10, &50, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &10, &50, &None);
 
     // Advance well past end_ledger
     advance_ledger(&env, 200);
-    client.cancel_stream(&sponsor, &recipient).unwrap();
+    client.cancel_stream(&sponsor, &recipient, &0);
 
     // All 500 to recipient; nothing to sponsor
     assert_eq!(token_client.balance(&recipient), 500);
@@ -272,18 +265,16 @@ fn ms13_cancel_after_partial_claim_uses_last_claimed_ledger() {
     let (token, token_client) = create_token(&env, &sponsor);
     // rate=10, cliff=20, total=100 → deposit=1000
     mint_to(&env, &token, &sponsor, 1_000);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &20, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &20, &100, &None);
 
     // Claim at cliff (ledger 120) → 200 tokens
     advance_ledger(&env, 20);
-    let claimed = client.claim_vested(&recipient).unwrap();
+    let claimed = client.claim_vested(&recipient);
     assert_eq!(claimed, 200);
 
     // Cancel 15 ledgers later → earned since last claim: 15×10=150
     advance_ledger(&env, 15);
-    client.cancel_stream(&sponsor, &recipient).unwrap();
+    client.cancel_stream(&sponsor, &recipient, &0);
 
     // recipient: 200 (claim) + 150 (cancel) = 350
     assert_eq!(token_client.balance(&recipient), 350);
@@ -304,12 +295,10 @@ fn ms14_cancel_with_zero_earned_no_recipient_transfer() {
     let (token, token_client) = create_token(&env, &sponsor);
     // cliff=0 → cliff_ledger = start_ledger; cancel immediately, 0 ledgers earned
     mint_to(&env, &token, &sponsor, 100);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &0, &10, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &0, &10, &None);
 
     // Cancel without advancing → 0 tokens earned
-    client.cancel_stream(&sponsor, &recipient).unwrap();
+    client.cancel_stream(&sponsor, &recipient, &0);
 
     assert_eq!(token_client.balance(&recipient), 0);
     assert_eq!(token_client.balance(&sponsor), 100);
@@ -322,7 +311,7 @@ fn ms14_cancel_with_zero_earned_no_recipient_transfer() {
 fn ms15_schedule_removed_after_cancel() {
     let (env, _, client, sponsor, recipient, _) = make_stream(10, 20, 100);
     advance_ledger(&env, 20);
-    client.cancel_stream(&sponsor, &recipient).unwrap();
+    client.cancel_stream(&sponsor, &recipient, &0);
     assert!(client.get_schedule(&recipient).is_none());
 }
 
@@ -334,8 +323,9 @@ fn ms16_duplicate_stream_for_same_recipient_rejected() {
     let (env, _, client, sponsor, recipient, token) = make_stream(5, 10, 50);
     mint_to(&env, &token, &sponsor, 250);
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &5, &10, &50, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &5, &10, &50, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::ScheduleAlreadyExists.into());
 }
 
@@ -351,8 +341,9 @@ fn ms17_sponsor_equals_recipient_rejected() {
     mint_to(&env, &token, &sponsor, 500);
 
     let err = client
-        .create_vesting_stream(&sponsor, &sponsor, &token, &5, &10, &50, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &sponsor, &token, &5, &10, &50, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidRecipient.into());
 }
 
@@ -368,8 +359,9 @@ fn ms18_zero_rate_rejected() {
     let (token, _) = create_token(&env, &sponsor);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &0, &10, &50, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &0, &10, &50, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidRate.into());
 }
 
@@ -387,8 +379,9 @@ fn ms19_total_equals_cliff_rejected() {
 
     // total == cliff (both 50) → InvalidDuration
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &50, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &50, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidDuration.into());
 }
 
@@ -403,8 +396,9 @@ fn ms20_total_less_than_cliff_rejected() {
     let (token, _) = create_token(&env, &sponsor);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &100, &50, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &10, &100, &50, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidDuration.into());
 }
 
@@ -420,9 +414,7 @@ fn ms21_drain_requires_end_ledger_passed() {
     let (token, _) = create_token(&env, &sponsor);
     // rate=1, cliff=0, total=10 → deposit=10; end_ledger=110
     mint_to(&env, &token, &sponsor, 10);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &1, &0, &10, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &1, &0, &10, &None);
 
     // Before end_ledger → StreamNotExpired
     advance_ledger(&env, 5);
@@ -446,9 +438,7 @@ fn ms22_drain_requires_delay_after_end() {
     let (token, _) = create_token(&env, &sponsor);
     // small stream, end at ledger 110
     mint_to(&env, &token, &sponsor, 10);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &1, &0, &10, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &1, &0, &10, &None);
 
     // Advance past end but well before drain delay (~3.15M ledgers)
     advance_ledger(&env, 100); // ledger 200; well before 110 + 3_153_600
@@ -471,13 +461,11 @@ fn ms23_claimable_amount_zero_when_paused() {
     let recipient = Address::generate(&env);
     let (token, _) = create_token(&env, &sponsor);
     mint_to(&env, &token, &sponsor, 500);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &5, &10, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &5, &10, &100, &None);
 
     // Advance past cliff, then pause
     advance_ledger(&env, 20);
-    client.pause_stream(&sponsor, &recipient).unwrap();
+    client.pause_stream(&sponsor, &recipient);
 
     // Claimable must be 0 while paused
     assert_eq!(client.claimable_amount(&recipient), 0);
@@ -494,12 +482,10 @@ fn ms24_claim_fails_when_stream_paused() {
     let recipient = Address::generate(&env);
     let (token, _) = create_token(&env, &sponsor);
     mint_to(&env, &token, &sponsor, 500);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &5, &10, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &5, &10, &100, &None);
 
     advance_ledger(&env, 20);
-    client.pause_stream(&sponsor, &recipient).unwrap();
+    client.pause_stream(&sponsor, &recipient);
 
     let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
     // Paused streams return NothingToClaim per contract design
@@ -546,7 +532,7 @@ fn ms27_get_min_deposit_returns_configured_value() {
 
     // After setting a specific value it must be returned correctly
     let admin = Address::generate(&env);
-    client.set_min_deposit(&admin, &500).unwrap();
+    client.set_min_deposit(&admin, &500);
     assert_eq!(client.get_min_deposit(), 500);
 }
 
@@ -560,17 +546,17 @@ fn ms28_incremental_claims_accumulate_correctly() {
 
     // Claim at cliff (110): 10 × 10 = 100
     advance_ledger(&env, 10);
-    let c1 = client.claim_vested(&recipient).unwrap();
+    let c1 = client.claim_vested(&recipient);
     assert_eq!(c1, 100);
 
     // Claim 20 ledgers later (130): 20 × 10 = 200
     advance_ledger(&env, 20);
-    let c2 = client.claim_vested(&recipient).unwrap();
+    let c2 = client.claim_vested(&recipient);
     assert_eq!(c2, 200);
 
     // Claim 30 ledgers later (160): 30 × 10 = 300
     advance_ledger(&env, 30);
-    let c3 = client.claim_vested(&recipient).unwrap();
+    let c3 = client.claim_vested(&recipient);
     assert_eq!(c3, 300);
 
     assert_eq!(token_client.balance(&recipient), 600);
@@ -588,9 +574,7 @@ fn ms29_total_deposit_is_rate_times_total_duration() {
     let (token, token_client) = create_token(&env, &sponsor);
     // rate=3, cliff=20, total=100 → deposit=300
     mint_to(&env, &token, &sponsor, 300);
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &3, &20, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &3, &20, &100, &None);
 
     // Sponsor's balance reduced by exactly rate × total_duration = 300
     let contract_balance = token_client.balance(&cid);
@@ -611,12 +595,12 @@ fn ms30_last_claimed_ledger_updated_after_claim() {
 
     // Advance to cliff + 5 extra (115), claim: 15 × 10 = 150
     advance_ledger(&env, 15);
-    let c1 = client.claim_vested(&recipient).unwrap();
+    let c1 = client.claim_vested(&recipient);
     assert_eq!(c1, 150);
 
     // Advance 10 more (125), claim: 10 × 10 = 100 (not 25 × 10 = 250)
     advance_ledger(&env, 10);
-    let c2 = client.claim_vested(&recipient).unwrap();
+    let c2 = client.claim_vested(&recipient);
     assert_eq!(c2, 100);
 }
 
@@ -631,11 +615,11 @@ fn ms31_cancel_refund_non_negative_when_all_claimed() {
 
     // Claim 100 tokens at cliff (ledger 110)
     advance_ledger(&env, 10);
-    client.claim_vested(&recipient).unwrap();
+    client.claim_vested(&recipient);
 
     // Advance to end and cancel — sponsor should get 0, not negative
     advance_ledger(&env, 20);
-    client.cancel_stream(&sponsor, &recipient).unwrap();
+    client.cancel_stream(&sponsor, &recipient, &0);
 
     // All 300 should be distributed; sponsor gets ≥ 0
     let sponsor_bal = token_client.balance(&sponsor);

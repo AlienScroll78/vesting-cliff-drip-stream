@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+use std::vec::Vec;
+
 use soroban_sdk::{
     contract, contractimpl, contracttype,
     testutils::{Address as _, Ledger, LedgerInfo},
@@ -224,17 +226,15 @@ fn test_drain_1000_expired_streams() {
     for _ in 0..EXPIRED_STREAM_COUNT {
         let recipient = Address::generate(&env);
         env.budget().reset_default();
-        client
-            .create_vesting_stream(
-                &sponsor,
-                &recipient,
-                &token_id,
-                &rate,
-                &cliff_duration,
-                &total_duration,
-                &None,
-            )
-            .unwrap();
+        client.create_vesting_stream(
+            &sponsor,
+            &recipient,
+            &token_id,
+            &rate,
+            &cliff_duration,
+            &total_duration,
+            &None,
+        );
         recipients.push(recipient);
     }
 
@@ -244,7 +244,7 @@ fn test_drain_1000_expired_streams() {
     let mut total_memory_bytes = 0_u64;
     for recipient in &recipients {
         env.budget().reset_default();
-        client.drain_expired_stream(&caller, recipient).unwrap();
+        client.drain_expired_stream(&caller, recipient);
         total_cpu_instructions += env.budget().cpu_instruction_cost();
         total_memory_bytes += env.budget().memory_bytes_cost();
     }

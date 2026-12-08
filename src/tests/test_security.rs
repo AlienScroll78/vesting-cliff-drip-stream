@@ -41,8 +41,7 @@ fn test_non_sponsor_calling_cancel_stream_returns_unauthorized() {
 
     let (token_id, _) = setup_token(&env, &sponsor, 10_000);
     client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None)
-        .unwrap();
+        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Imposter (unauthorized caller) attempts to cancel stream
     let err = client

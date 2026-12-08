@@ -24,7 +24,7 @@ fn test_minimal_cliff_one_ledger() {
 
     // Cliff is start_ledger + 1; advance just 1.
     advance_ledger(&env, 1);
-    let claimed = stream.client.claim_vested(&addrs.recipient).unwrap();
+    let claimed = stream.client.claim_vested(&addrs.recipient);
     assert_eq!(claimed, 10); // 1 ledger × 10
 }
 
@@ -42,19 +42,15 @@ fn test_multiple_independent_streams() {
     mint_to(&env, &token_id, &sponsor, 5_000);
 
     // A: rate=10, cliff=50, total=200 → deposit=2000
-    client
-        .create_vesting_stream(&sponsor, &recipient_a, &token_id, &10, &50, &200)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient_a, &token_id, &10, &50, &200, &None);
     // B: rate=15, cliff=20, total=200 → deposit=3000
-    client
-        .create_vesting_stream(&sponsor, &recipient_b, &token_id, &15, &20, &200)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient_b, &token_id, &15, &20, &200, &None);
 
     // Advance to ledger 170 (70 past start; both cliffs passed).
     advance_ledger(&env, 70);
 
-    let claimed_a = client.claim_vested(&recipient_a).unwrap();
-    let claimed_b = client.claim_vested(&recipient_b).unwrap();
+    let claimed_a = client.claim_vested(&recipient_a);
+    let claimed_b = client.claim_vested(&recipient_b);
 
     assert_eq!(claimed_a, 700); // 70 × 10
     assert_eq!(claimed_b, 1_050); // 70 × 15
@@ -73,7 +69,7 @@ fn test_claim_exactly_at_end_removes_schedule() {
         .build(&env);
 
     advance_ledger(&env, 100); // exactly end_ledger
-    stream.client.claim_vested(&addrs.recipient).unwrap();
+    stream.client.claim_vested(&addrs.recipient);
 
     assert!(stream.client.get_schedule(&addrs.recipient).is_none());
 }
@@ -90,11 +86,11 @@ fn test_incremental_claims_sum_to_total() {
         .build(&env);
 
     advance_ledger(&env, 20);
-    stream.client.claim_vested(&addrs.recipient).unwrap();
+    stream.client.claim_vested(&addrs.recipient);
     advance_ledger(&env, 40);
-    stream.client.claim_vested(&addrs.recipient).unwrap();
+    stream.client.claim_vested(&addrs.recipient);
     advance_ledger(&env, 40);
-    stream.client.claim_vested(&addrs.recipient).unwrap();
+    stream.client.claim_vested(&addrs.recipient);
 
     // All 500 tokens claimed in total.
     let token_client = soroban_sdk::token::TokenClient::new(&env, &stream.token);
@@ -181,10 +177,7 @@ fn test_claim_vested_overflow_returns_error() {
         crate::storage::set_schedule(&env, &recipient, &schedule);
     });
 
-    let err = client
-        .try_claim_vested(&recipient, &None)
-        .unwrap_err()
-        .unwrap();
+    let err = client.try_claim_vested(&recipient).unwrap_err().unwrap();
     assert_eq!(
         err,
         VestingError::DepositOverflow,

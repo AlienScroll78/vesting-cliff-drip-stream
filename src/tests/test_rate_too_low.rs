@@ -56,8 +56,9 @@ fn test_rate_too_low_fired_before_scaled_deposit() {
 
     // rate=1, total=99 → 1×99 = 99 < min_deposit(100) → RateTooLow
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &1, &10, &99, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &1, &10, &99, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::RateTooLow.into(),
@@ -77,9 +78,7 @@ fn test_rate_exactly_at_minimum_succeeds() {
     mint_to(&env, &token, &sponsor, 100);
 
     // rate=1, total=100 → deposit=100 == min_deposit(100) → OK
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &1, &10, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &1, &10, &100, &None);
     assert!(client.get_schedule(&recipient).is_some());
 }
 
@@ -95,9 +94,7 @@ fn test_rate_one_above_minimum_succeeds() {
     mint_to(&env, &token, &sponsor, 101);
 
     // rate=1, total=101 → deposit=101 > 100 → OK
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &1, &10, &101, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &1, &10, &101, &None);
 }
 
 /// With a custom min_deposit of 500, deposits below 500 return RateTooLow.
@@ -106,7 +103,7 @@ fn test_rate_too_low_with_custom_min_deposit() {
     let env = setup_env();
     let (client, admin) = make_client(&env);
 
-    client.set_min_deposit(&admin, &500).unwrap();
+    client.set_min_deposit(&admin, &500);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -115,8 +112,9 @@ fn test_rate_too_low_with_custom_min_deposit() {
 
     // rate=1, total=499 → 499 < 500 → RateTooLow
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &1, &10, &499, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &1, &10, &499, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::RateTooLow.into());
 }
 
@@ -126,7 +124,7 @@ fn test_rate_exactly_at_custom_minimum_succeeds() {
     let env = setup_env();
     let (client, admin) = make_client(&env);
 
-    client.set_min_deposit(&admin, &500).unwrap();
+    client.set_min_deposit(&admin, &500);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -134,9 +132,7 @@ fn test_rate_exactly_at_custom_minimum_succeeds() {
     mint_to(&env, &token, &sponsor, 500);
 
     // rate=5, total=100 → 5×100 = 500 == min → OK
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &5, &10, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &5, &10, &100, &None);
     assert!(client.get_schedule(&recipient).is_some());
 }
 
@@ -176,8 +172,9 @@ fn test_deposit_below_minimum_from_scaled_path() {
     mint_to(&env, &token, &sponsor, 10_000_001);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10_000_001, &0, &1, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &10_000_001, &0, &1, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::DepositBelowMinimum.into(),
@@ -201,8 +198,9 @@ fn test_exactly_one_error_code_per_call() {
 
     // Deposit below min via fast-path: returns RateTooLow (not DepositBelowMinimum)
     let err1 = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &1, &0, &99, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &1, &0, &99, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err1,
         VestingError::RateTooLow.into(),
@@ -227,8 +225,9 @@ fn test_zero_rate_returns_invalid_rate_not_rate_too_low() {
     let (token, _) = create_token(&env, &sponsor);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &0, &10, &100, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &0, &10, &100, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidRate.into());
     assert_ne!(err, VestingError::RateTooLow.into());
 }
@@ -244,8 +243,9 @@ fn test_negative_rate_returns_invalid_rate_not_rate_too_low() {
     let (token, _) = create_token(&env, &sponsor);
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &-5, &10, &100, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &-5, &10, &100, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidRate.into());
     assert_ne!(err, VestingError::RateTooLow.into());
 }

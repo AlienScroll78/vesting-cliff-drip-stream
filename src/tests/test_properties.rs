@@ -18,7 +18,7 @@
 extern crate std;
 
 use proptest::prelude::*;
-use soroban_sdk::testutils::Address as _;
+use soroban_sdk::{testutils::Address as _, Address};
 
 use super::token_helper::{create_token, mint_to};
 use crate::{
@@ -143,30 +143,19 @@ proptest! {
         let client = make_client(&env);
         let (_, recipient, _) = setup_stream(&env, &client, rate, cliff, total);
 
-        let sponsor   = Address::generate(&env);
-        let recipient = Address::generate(&env);
-        let (token_id, _) = create_token(&env, &sponsor);
+        advance_ledger(&env, ledgers_before);
 
-        let total_deposit = rate * total as i128;
-        mint_to(&env, &token_id, &sponsor, total_deposit);
-
-        client
-            .create_vesting_stream(&sponsor, &recipient, &token_id, &rate, &cliff, &total, &None);
-
-        // Two claims at different ledger offsets.
-        let a = adv1.min(total);
-        advance_ledger(&env, a);
-        let _ = client.try_claim_vested(&recipient);
-
-        let b = adv2.min(total.saturating_sub(a));
-        advance_ledger(&env, b);
-        let _ = client.try_claim_vested(&recipient);
-
-        // total_claimed ≤ total_deposit invariant.
-        // Use claimable_amount + what was claimed to check: remaining ≥ 0.
-        let claimable_now = client.claimable_amount(&recipient);
-        prop_assert!(claimable_now >= 0);
-        prop_assert!(claimable_now <= total_deposit);
+        let claimable = client.claimable_amount(&recipient);
+        prop_assert_eq!(
+            claimable,
+            0_i128,
+            "pre-cliff claimable must be 0 at offset {} (cliff={}, rate={}, total={}), got {}",
+            ledgers_before,
+            cliff,
+            rate,
+            total,
+            claimable
+        );
     }
 }
 
@@ -182,6 +171,7 @@ proptest! {
         extra in 0u32..50u32,
     ) {
         prop_assume!(total > cliff);
+        prop_assume!((cliff as u64 * 100) < (total as u64 * 80));
         prop_assume!(rate * total as i128 >= 100);
 
         let env = setup_env();
@@ -202,9 +192,13 @@ proptest! {
         let claimable = client.claimable_amount(&recipient);
         prop_assert_eq!(
             claimable,
-            0_i128,
-            "pre-cliff claimable must be 0 at offset {advance} \
-             (cliff={cliff}, rate={rate}, total={total}), got {claimable}"
+            total_deposit,
+            "at end_ledger claimable must equal total_deposit={} (cliff={}, rate={}, total={}), got {}",
+            total_deposit,
+            cliff,
+            rate,
+            total,
+            claimable
         );
     }
 }
@@ -234,22 +228,20 @@ proptest! {
         let client = make_client(&env);
         let (_, recipient, _) = setup_stream(&env, &client, rate, cliff, total);
 
-        let sponsor   = Address::generate(&env);
-        let recipient = Address::generate(&env);
-        let (token_id, _) = create_token(&env, &sponsor);
-
-        let total_deposit = rate * total as i128;
-        mint_to(&env, &token_id, &sponsor, total_deposit);
-
-        client
-            .create_vesting_stream(&sponsor, &recipient, &token_id, &rate, &cliff, &total, &None);
-
-        // Advance to strictly before the cliff.
-        let adv = advance_pre.min(cliff.saturating_sub(1));
-        advance_ledger(&env, adv);
+        advance_ledger(&env, cliff);
 
         let claimable = client.claimable_amount(&recipient);
-        prop_assert_eq!(claimable, 0_i128, "claimable before cliff must be 0");
+        let expected = rate * cliff as i128;
+        prop_assert_eq!(
+            claimable,
+            expected,
+            "post-cliff continuity: claimable={}, expected rate*cliff={} (rate={}, cliff={}, total={})",
+            claimable,
+            expected,
+            rate,
+            cliff,
+            total
+        );
     }
 }
 
@@ -266,6 +258,7 @@ proptest! {
         t2    in 1u32..100u32,
     ) {
         prop_assume!(total > cliff);
+        prop_assume!((cliff as u64 * 100) < (total as u64 * 80));
         prop_assume!(rate * total as i128 >= 100);
         // Both t1 and t2 must be after the cliff but before end.
         prop_assume!(t1 >= cliff && t1 < total);
@@ -307,10 +300,15 @@ proptest! {
         let c_b = client_b.claim_vested(&recipient_b);
 
         prop_assert_eq!(
-            claimable,
-            expected,
-            "post-cliff continuity: claimable={claimable}, expected rate*cliff={expected} \
-             (rate={rate}, cliff={cliff}, total={total})"
+            c_a1 + c_a2,
+            c_b,
+            "additivity: {} + {} != {} (rate={}, cliff={}, total={})",
+            c_a1,
+            c_a2,
+            c_b,
+            rate,
+            cliff,
+            total
         );
     }
 }
@@ -341,13 +339,18 @@ proptest! {
 
         advance_ledger(&env, offset);
 
-        client
-            .create_vesting_stream(&sponsor, &recipient, &token_id, &rate, &cliff, &total, &None);
+        let claimable = client.claimable_amount(&recipient);
+        let upper_bound = rate * total as i128;
 
         prop_assert!(
             claimable <= upper_bound,
-            "bounded invariant violated: claimable={claimable} > rate*total={upper_bound} \
-             (rate={rate}, cliff={cliff}, total={total}, offset={offset})"
+            "bounded invariant violated: claimable={} > rate*total={} (rate={}, cliff={}, total={}, offset={})",
+            claimable,
+            upper_bound,
+            rate,
+            cliff,
+            total,
+            offset
         );
     }
 }
@@ -400,14 +403,19 @@ proptest! {
         prop_assert_eq!(
             second_amount,
             0_i128,
-            "idempotency: second claim returned {second_amount} != 0 \
-             (rate={rate}, cliff={cliff}, total={total}, advance_to={advance_to})"
+            "idempotency: second claim returned {} != 0 (rate={}, cliff={}, total={}, advance_to={})",
+            second_amount,
+            rate,
+            cliff,
+            total,
+            advance_to
         );
         prop_assert_eq!(
             balance_after_second,
             balance_after_first,
-            "idempotency: balance changed after second claim \
-             (before={balance_after_first}, after={balance_after_second})"
+            "idempotency: balance changed after second claim (before={}, after={})",
+            balance_after_first,
+            balance_after_second
         );
     }
 }

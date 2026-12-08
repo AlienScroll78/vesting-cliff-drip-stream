@@ -68,7 +68,7 @@ fn s_new_03_set_min_deposit_round_trip() {
     let _trs = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm, &0u32, &_trs);
     let admin = Address::generate(&env);
-    client.set_min_deposit(&admin, &250).unwrap();
+    client.set_min_deposit(&admin, &250);
 
     assert_eq!(client.get_min_deposit(), 250);
 }
@@ -89,11 +89,11 @@ fn s_new_04_set_min_deposit_stores_exact_value() {
     client.initialize(&_adm, &0u32, &_trs);
     let admin = Address::generate(&env);
 
-    client.set_min_deposit(&admin, &1_000_000).unwrap();
+    client.set_min_deposit(&admin, &1_000_000);
     assert_eq!(client.get_min_deposit(), 1_000_000);
 
     // Overwrite with a different value — must update
-    client.set_min_deposit(&admin, &42).unwrap();
+    client.set_min_deposit(&admin, &42);
     assert_eq!(client.get_min_deposit(), 42);
 }
 
@@ -112,7 +112,7 @@ fn s_new_05_set_min_deposit_zero_returns_invalid_rate() {
     let _trs = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm, &0u32, &_trs);
     let admin = Address::generate(&env);
-    let err = client.set_min_deposit(&admin, &0).unwrap_err();
+    let err = client.try_set_min_deposit(&admin, &0).unwrap_err().unwrap();
     assert_eq!(err, VestingError::InvalidRate.into());
 }
 
@@ -131,7 +131,10 @@ fn s_new_06_set_min_deposit_negative_returns_invalid_rate() {
     let _trs = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm, &0u32, &_trs);
     let admin = Address::generate(&env);
-    let err = client.set_min_deposit(&admin, &-100).unwrap_err();
+    let err = client
+        .try_set_min_deposit(&admin, &-100)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::InvalidRate.into());
 }
 
@@ -171,14 +174,13 @@ fn s_new_08_has_schedule_true_after_create() {
     let (token, _) = create_token(&env, &sponsor);
     mint_to(&env, &token, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None);
 
     // has_schedule implicitly tested: second create must return ScheduleAlreadyExists
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None)
-        .unwrap_err();
+        .try_create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::ScheduleAlreadyExists.into());
 }
 
@@ -218,9 +220,7 @@ fn s_new_10_set_schedule_persists_all_fields() {
     let (token, _) = create_token(&env, &sponsor);
     mint_to(&env, &token, &sponsor, 500);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &5, &20, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &5, &20, &100, &None);
 
     let schedule = client.get_schedule(&recipient).unwrap();
     // Verify key fields are persisted with the correct values
@@ -249,13 +249,11 @@ fn s_new_11_remove_schedule_clears_storage() {
     let (token, _) = create_token(&env, &sponsor);
     mint_to(&env, &token, &sponsor, 200);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &2, &10, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &2, &10, &100, &None);
     assert!(client.get_schedule(&recipient).is_some());
 
     // Cancel before cliff → full refund, schedule removed
-    client.cancel_stream(&sponsor, &recipient, &0).unwrap();
+    client.cancel_stream(&sponsor, &recipient, &0);
     assert!(client.get_schedule(&recipient).is_none());
 }
 
@@ -279,13 +277,11 @@ fn s_new_12_remove_schedule_on_stream_completion() {
     mint_to(&env, &token, &sponsor, 200);
 
     // cliff=5, total=20
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &5, &20, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &5, &20, &None);
 
     // Advance past end_ledger (100 + 20 = 120)
     advance_ledger(&env, 25);
-    client.claim_vested(&recipient, &None).unwrap();
+    client.claim_vested(&recipient);
 
     // Schedule must be removed after full stream is claimed
     assert!(client.get_schedule(&recipient).is_none());
@@ -314,24 +310,20 @@ fn s_new_13_schedules_are_isolated_per_recipient() {
     mint_to(&env, &token, &sponsor, 2_000);
 
     // Create stream for r1
-    client
-        .create_vesting_stream(&sponsor, &r1, &token, &5, &10, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &r1, &token, &5, &10, &100, &None);
 
     // r2 has no stream yet
     assert!(client.get_schedule(&r2).is_none());
 
     // Create stream for r2
-    client
-        .create_vesting_stream(&sponsor, &r2, &token, &5, &10, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &r2, &token, &5, &10, &100, &None);
 
     // Both exist independently
     assert!(client.get_schedule(&r1).is_some());
     assert!(client.get_schedule(&r2).is_some());
 
     // Cancel r1 does not affect r2
-    client.cancel_stream(&sponsor, &r1, &0).unwrap();
+    client.cancel_stream(&sponsor, &r1, &0);
     assert!(client.get_schedule(&r1).is_none());
     assert!(client.get_schedule(&r2).is_some());
 }
@@ -355,16 +347,14 @@ fn s_new_14_get_schedule_reads_latest_write_after_claim() {
     let (token, _) = create_token(&env, &sponsor);
     mint_to(&env, &token, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None);
 
     let initial = client.get_schedule(&recipient).unwrap();
     assert_eq!(initial.total_claimed, 0);
 
     // Claim updates last_claimed_ledger and total_claimed in storage
     advance_ledger(&env, 50);
-    client.claim_vested(&recipient, &None).unwrap();
+    client.claim_vested(&recipient);
 
     let updated = client.get_schedule(&recipient).unwrap();
     assert!(
@@ -398,14 +388,10 @@ fn s_new_15_different_recipients_have_different_schedule_fields() {
     mint_to(&env, &token, &sponsor, 10_000);
 
     // r1: rate=5, cliff=10, total=100
-    client
-        .create_vesting_stream(&sponsor, &r1, &token, &5, &10, &100, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &r1, &token, &5, &10, &100, &None);
 
     // r2: rate=20, cliff=30, total=200
-    client
-        .create_vesting_stream(&sponsor, &r2, &token, &20, &30, &200, &None)
-        .unwrap();
+    client.create_vesting_stream(&sponsor, &r2, &token, &20, &30, &200, &None);
 
     let s1 = client.get_schedule(&r1).unwrap();
     let s2 = client.get_schedule(&r2).unwrap();

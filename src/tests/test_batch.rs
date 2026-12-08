@@ -40,8 +40,7 @@ fn test_create_batch_streams_success() {
     ];
 
     client
-        .create_batch_streams(&sponsor, &token_id, &streams)
-        .unwrap();
+        .create_batch_streams(&sponsor, &token_id, &streams);
 
     // Verify all three schedules were created
     assert!(client.get_schedule(&recipient_a).is_some());
@@ -85,8 +84,7 @@ fn test_create_batch_streams_varied_parameters() {
     ];
 
     client
-        .create_batch_streams(&sponsor, &token_id, &streams)
-        .unwrap();
+        .create_batch_streams(&sponsor, &token_id, &streams);
 
     let schedule_a = client.get_schedule(&recipient_a).unwrap();
     let schedule_b = client.get_schedule(&recipient_b).unwrap();
@@ -125,8 +123,7 @@ fn test_create_batch_streams_invalid_rate_in_batch() {
     ];
 
     let err = client
-        .create_batch_streams(&sponsor, &token_id, &streams)
-        .unwrap_err();
+        .try_create_batch_streams(&sponsor, &token_id, &streams).unwrap_err().unwrap();
     assert_eq!(err, VestingError::InvalidRate.into());
 
     // No schedules should be created
@@ -160,8 +157,7 @@ fn test_create_batch_streams_invalid_duration_in_batch() {
     ];
 
     let err = client
-        .create_batch_streams(&sponsor, &token_id, &streams)
-        .unwrap_err();
+        .try_create_batch_streams(&sponsor, &token_id, &streams).unwrap_err().unwrap();
     assert_eq!(err, VestingError::InvalidDuration.into());
 
     // No schedules should be created (rolled back)
@@ -191,8 +187,7 @@ fn test_create_batch_streams_sponsor_equals_recipient() {
     ];
 
     let err = client
-        .create_batch_streams(&sponsor, &token_id, &streams)
-        .unwrap_err();
+        .try_create_batch_streams(&sponsor, &token_id, &streams).unwrap_err().unwrap();
     assert_eq!(err, VestingError::InvalidRecipient.into());
 
     // No schedules should be created
@@ -217,8 +212,7 @@ fn test_create_batch_streams_schedule_already_exists() {
 
     // Create a stream for recipient_a first
     client
-        .create_vesting_stream(&sponsor, &recipient_a, &token_id, &10, &50, &100, &None)
-        .unwrap();
+        .create_vesting_stream(&sponsor, &recipient_a, &token_id, &10, &50, &100, &None);
 
     // Now try to batch create including recipient_a (should fail)
     let streams = vec![
@@ -228,8 +222,7 @@ fn test_create_batch_streams_schedule_already_exists() {
     ];
 
     let err = client
-        .create_batch_streams(&sponsor, &token_id, &streams)
-        .unwrap_err();
+        .try_create_batch_streams(&sponsor, &token_id, &streams).unwrap_err().unwrap();
     assert_eq!(err, VestingError::ScheduleAlreadyExists.into());
 
     // Only recipient_a should exist (from the first create call)
@@ -263,8 +256,7 @@ fn test_create_batch_streams_deposit_overflow() {
     ];
 
     let err = client
-        .create_batch_streams(&sponsor, &token_id, &streams)
-        .unwrap_err();
+        .try_create_batch_streams(&sponsor, &token_id, &streams).unwrap_err().unwrap();
     assert_eq!(err, VestingError::DepositOverflow.into());
 
     // No schedules should be created
@@ -297,8 +289,7 @@ fn test_create_batch_streams_insufficient_balance() {
     ];
 
     let err = client
-        .create_batch_streams(&sponsor, &token_id, &streams)
-        .unwrap_err();
+        .try_create_batch_streams(&sponsor, &token_id, &streams).unwrap_err().unwrap();
     assert_eq!(err, VestingError::TransferFailed.into());
 
     // No schedules should be created (atomic rollback)
@@ -331,8 +322,7 @@ fn test_create_batch_streams_events_emitted() {
     ];
 
     client
-        .create_batch_streams(&sponsor, &token_id, &streams)
-        .unwrap();
+        .create_batch_streams(&sponsor, &token_id, &streams);
 
     // Retrieve events to verify they were emitted
     let events = env.events().all();
@@ -364,8 +354,7 @@ fn test_create_batch_streams_single_recipient() {
     let streams = vec![&env, (recipient.clone(), 10, 50, 100)];
 
     client
-        .create_batch_streams(&sponsor, &token_id, &streams)
-        .unwrap();
+        .create_batch_streams(&sponsor, &token_id, &streams);
 
     assert!(client.get_schedule(&recipient).is_some());
     assert_eq!(token_client.balance(&recipient), 0); // No claim yet
@@ -398,15 +387,14 @@ fn test_claim_from_batch_created_streams() {
     ];
 
     client
-        .create_batch_streams(&sponsor, &token_id, &streams)
-        .unwrap();
+        .create_batch_streams(&sponsor, &token_id, &streams);
 
     // Advance past cliff
     advance_ledger(&env, 60);
 
     // Both recipients can claim
-    let claimed_a = client.claim_vested(&recipient_a).unwrap();
-    let claimed_b = client.claim_vested(&recipient_b).unwrap();
+    let claimed_a = client.claim_vested(&recipient_a);
+    let claimed_b = client.claim_vested(&recipient_b);
 
     assert_eq!(claimed_a, 600); // 60 ledgers × 10
     assert_eq!(claimed_b, 600);
