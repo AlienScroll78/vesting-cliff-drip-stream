@@ -32,8 +32,8 @@ pub use contract::{calculate_total_deposit, StreamStats, VestingDrips};
 pub use error::VestingError;
 pub use events::{StreamClawedBackData, StreamCreatedData};
 pub use types::{
-    RateSegment, StreamStatus, VariableRateSchedule, VestingSchedule, MAX_CLIFF_RATIO,
-    RATE_DECIMALS,
+    RateSegment, StreamStatus, VariableRateSchedule, VestingSchedule, CURRENT_SCHEMA_VERSION,
+    MAX_CLIFF_RATIO, RATE_DECIMALS,
 };
 
 #[cfg(test)]
