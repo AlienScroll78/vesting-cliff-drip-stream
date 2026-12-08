@@ -64,7 +64,9 @@ fn test_drain_before_end_ledger_fails() {
     // Stream end_ledger = 300; we're at ledger 100+50=150, still before end.
     advance_ledger_high_ttl(&env, 50);
 
-    let err = client.drain_expired_stream(&caller, &recipient).unwrap_err();
+    let err = client
+        .drain_expired_stream(&caller, &recipient)
+        .unwrap_err();
     assert_eq!(err, VestingError::StreamNotExpired.into());
 }
 
@@ -78,7 +80,9 @@ fn test_drain_after_end_but_before_delay_fails() {
     // But not yet past the drain delay (300 + 6_307_200).
     advance_ledger_high_ttl(&env, 210);
 
-    let err = client.drain_expired_stream(&caller, &recipient).unwrap_err();
+    let err = client
+        .drain_expired_stream(&caller, &recipient)
+        .unwrap_err();
     assert_eq!(err, VestingError::DrainDelayNotExpired.into());
 }
 
@@ -134,14 +138,16 @@ fn test_drain_nonexistent_stream_fails() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let caller = Address::generate(&env);
     let recipient = Address::generate(&env);
 
-    let err = client.drain_expired_stream(&caller, &recipient).unwrap_err();
+    let err = client
+        .drain_expired_stream(&caller, &recipient)
+        .unwrap_err();
     assert_eq!(err, VestingError::ScheduleNotFound.into());
 }
 
@@ -155,7 +161,9 @@ fn test_drain_callable_by_anyone() {
     let token_client = soroban_sdk::token::TokenClient::new(&env, &token_id);
 
     advance_ledger_high_ttl(&env, DRAIN_DELAY_LEDGERS + 201);
-    client.drain_expired_stream(&random_caller, &recipient).unwrap();
+    client
+        .drain_expired_stream(&random_caller, &recipient)
+        .unwrap();
 
     // Tokens go to original sponsor, not the caller.
     assert_eq!(token_client.balance(&sponsor), 2_000);
@@ -173,7 +181,9 @@ fn test_drain_exact_boundary_still_fails() {
     // current = 100 → advance 6_307_399 to reach ledger 6_307_499 (one before).
     advance_ledger_high_ttl(&env, DRAIN_DELAY_LEDGERS + 199);
 
-    let err = client.drain_expired_stream(&caller, &recipient).unwrap_err();
+    let err = client
+        .drain_expired_stream(&caller, &recipient)
+        .unwrap_err();
     assert_eq!(err, VestingError::DrainDelayNotExpired.into());
 }
 
@@ -199,7 +209,9 @@ fn test_drain_at_exactly_end_ledger_fails_stream_not_expired() {
     // Advance from 100 to exactly 300 (advance 200 ledgers).
     advance_ledger_high_ttl(&env, 200);
 
-    let err = client.drain_expired_stream(&caller, &recipient).unwrap_err();
+    let err = client
+        .drain_expired_stream(&caller, &recipient)
+        .unwrap_err();
     assert_eq!(
         err,
         VestingError::StreamNotExpired.into(),
@@ -224,7 +236,9 @@ fn test_drain_one_ledger_before_threshold_fails() {
     // current = 100 → advance (300 + DRAIN_DELAY_LEDGERS - 1 - 100) = 199 + DRAIN_DELAY_LEDGERS.
     advance_ledger_high_ttl(&env, DRAIN_DELAY_LEDGERS + 199);
 
-    let err = client.drain_expired_stream(&caller, &recipient).unwrap_err();
+    let err = client
+        .drain_expired_stream(&caller, &recipient)
+        .unwrap_err();
     assert_eq!(
         err,
         VestingError::DrainDelayNotExpired.into(),

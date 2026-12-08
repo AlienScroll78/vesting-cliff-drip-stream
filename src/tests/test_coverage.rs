@@ -4,13 +4,13 @@
 
 use soroban_sdk::{testutils::Address as _, Address, String};
 
+use super::token_helper::create_token;
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
     error::VestingError,
     tests::{advance_ledger, register_contract, setup_env, setup_token},
     types::RATE_DECIMALS,
 };
-use super::token_helper::create_token;
 
 /// Covers: DepositOverflow from rate.checked_mul(total_duration) overflow.
 /// i128::MAX rate with any duration > 1 overflows the multiplication.
@@ -22,9 +22,9 @@ fn test_create_deposit_overflow_from_rate_mul() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -45,9 +45,9 @@ fn test_create_deposit_overflow_from_cliff_add() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -77,9 +77,9 @@ fn test_create_deposit_overflow_from_total_add() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -111,9 +111,9 @@ fn test_cancel_at_end_ledger_zero_sponsor_refund() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -121,15 +121,14 @@ client.initialize(&_adm, &0u32, &_trs);
     // rate=10, cliff=10, total=20 → deposit=200; end_ledger=120
     mint_to(&env, &token_id, &sponsor, 200);
 
-    client
-        .create_vesting_stream(
-            &sponsor,
-            &recipient,
-            &token_id,
-            &(10 * RATE_DECIMALS),
-            &10,
-            &20,
-        );
+    client.create_vesting_stream(
+        &sponsor,
+        &recipient,
+        &token_id,
+        &(10 * RATE_DECIMALS),
+        &10,
+        &20,
+    );
 
     // Advance exactly to end_ledger (20 ledgers).
     advance_ledger(&env, 20);

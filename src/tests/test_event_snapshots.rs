@@ -26,11 +26,9 @@
 use std::env as std_env;
 
 use soroban_sdk::{
-    testutils::{Address as _, Events, Ledger as _, LedgerInfo},
     symbol_short,
-    Address,
-    IntoVal,
-    String as SorobanString,
+    testutils::{Address as _, Events, Ledger as _, LedgerInfo},
+    Address, IntoVal, String as SorobanString,
 };
 
 use crate::{
@@ -165,9 +163,9 @@ fn test_event_snapshot_stream_created() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -178,9 +176,9 @@ client.initialize(&_adm, &0u32, &_trs);
 
     // env starts at ledger 100 (see setup_env), so:
     //   start=100, cliff=150 (100+50), end=300 (100+200)
-    let start:  u32 = 100;
-    let cliff:  u32 = 150;
-    let end:    u32 = 300;
+    let start: u32 = 100;
+    let cliff: u32 = 150;
+    let end: u32 = 300;
     let rate: i128 = 10;
 
     // ── Verify event structure matches expected topics + data ─────────────────
@@ -196,14 +194,7 @@ client.initialize(&_adm, &0u32, &_trs);
                 // Topics: (symbol, recipient_address)
                 (symbol_short!("vc_create"), recipient.clone()).into_val(&env),
                 // Data:   (sponsor, token, rate, start, cliff, end)
-                (
-                    sponsor.clone(),
-                    token_id.clone(),
-                    rate,
-                    start,
-                    cliff,
-                    end,
-                ).into_val(&env),
+                (sponsor.clone(), token_id.clone(), rate, start, cliff, end,).into_val(&env),
             )
         ],
         "StreamCreated event schema changed! \
@@ -236,9 +227,9 @@ fn test_event_snapshot_tokens_claimed() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -271,7 +262,8 @@ client.initialize(&_adm, &0u32, &_trs);
                     100_u32,
                     150_u32,
                     300_u32,
-                ).into_val(&env),
+                )
+                    .into_val(&env),
             ),
             // Second event: TokensClaimed (emitted during claim_vested)
             (
@@ -293,7 +285,10 @@ client.initialize(&_adm, &0u32, &_trs);
     } else {
         let on_disk = read_snapshot(file)
             .expect("Snapshot file missing. Run with UPDATE_SNAPSHOTS=1 to generate.");
-        assert_eq!(on_disk, expected, "TokensClaimed snapshot JSON schema changed!");
+        assert_eq!(
+            on_disk, expected,
+            "TokensClaimed snapshot JSON schema changed!"
+        );
     }
 }
 
@@ -307,9 +302,9 @@ fn test_event_snapshot_stream_completed() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -346,7 +341,8 @@ client.initialize(&_adm, &0u32, &_trs);
                     100_u32,
                     150_u32,
                     300_u32,
-                ).into_val(&env),
+                )
+                    .into_val(&env),
             ),
             // claim_vested → emit_stream_completed (first inside the fn)
             (
@@ -374,7 +370,10 @@ client.initialize(&_adm, &0u32, &_trs);
     } else {
         let on_disk = read_snapshot(file)
             .expect("Snapshot file missing. Run with UPDATE_SNAPSHOTS=1 to generate.");
-        assert_eq!(on_disk, expected, "StreamCompleted snapshot JSON schema changed!");
+        assert_eq!(
+            on_disk, expected,
+            "StreamCompleted snapshot JSON schema changed!"
+        );
     }
 }
 
@@ -388,9 +387,9 @@ fn test_event_snapshot_stream_cancelled() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -421,7 +420,8 @@ client.initialize(&_adm, &0u32, &_trs);
                     100_u32,
                     150_u32,
                     300_u32,
-                ).into_val(&env),
+                )
+                    .into_val(&env),
             ),
             // cancel_stream → emit_stream_cancelled
             (
@@ -443,7 +443,10 @@ client.initialize(&_adm, &0u32, &_trs);
     } else {
         let on_disk = read_snapshot(file)
             .expect("Snapshot file missing. Run with UPDATE_SNAPSHOTS=1 to generate.");
-        assert_eq!(on_disk, expected, "StreamCancelled snapshot JSON schema changed!");
+        assert_eq!(
+            on_disk, expected,
+            "StreamCancelled snapshot JSON schema changed!"
+        );
     }
 }
 
@@ -477,9 +480,9 @@ fn test_event_snapshot_stream_clawed_back() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -510,7 +513,8 @@ client.initialize(&_adm, &0u32, &_trs);
                     100_u32,
                     150_u32,
                     300_u32,
-                ).into_val(&env),
+                )
+                    .into_val(&env),
             ),
             // clawback_stream → emit_stream_clawed_back
             (
@@ -521,7 +525,8 @@ client.initialize(&_adm, &0u32, &_trs);
                     token_id.clone(),
                     clawed_amount,
                     reason.clone(),
-                ).into_val(&env),
+                )
+                    .into_val(&env),
             )
         ],
         "StreamClawedBack event schema changed! \
@@ -536,7 +541,10 @@ client.initialize(&_adm, &0u32, &_trs);
     } else {
         let on_disk = read_snapshot(file)
             .expect("Snapshot file missing. Run with UPDATE_SNAPSHOTS=1 to generate.");
-        assert_eq!(on_disk, expected, "StreamClawedBack snapshot JSON schema changed!");
+        assert_eq!(
+            on_disk, expected,
+            "StreamClawedBack snapshot JSON schema changed!"
+        );
     }
 }
 
@@ -570,9 +578,9 @@ fn test_event_snapshot_stream_drained() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -614,7 +622,8 @@ client.initialize(&_adm, &0u32, &_trs);
                     100_u32,
                     150_u32,
                     300_u32,
-                ).into_val(&env),
+                )
+                    .into_val(&env),
             ),
             // drain_expired_stream → emit_stream_drained
             (
@@ -625,7 +634,8 @@ client.initialize(&_adm, &0u32, &_trs);
                     sponsor.clone(),
                     token_id.clone(),
                     drained_amount,
-                ).into_val(&env),
+                )
+                    .into_val(&env),
             )
         ],
         "StreamDrained event schema changed! \
@@ -640,7 +650,10 @@ client.initialize(&_adm, &0u32, &_trs);
     } else {
         let on_disk = read_snapshot(file)
             .expect("Snapshot file missing. Run with UPDATE_SNAPSHOTS=1 to generate.");
-        assert_eq!(on_disk, expected, "StreamDrained snapshot JSON schema changed!");
+        assert_eq!(
+            on_disk, expected,
+            "StreamDrained snapshot JSON schema changed!"
+        );
     }
 }
 
@@ -672,9 +685,9 @@ fn test_event_snapshot_allowlist_token_added() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let admin = Address::generate(&env);
     let treasury = Address::generate(&env);
@@ -705,7 +718,10 @@ client.initialize(&_adm, &0u32, &_trs);
     } else {
         let on_disk = read_snapshot(file)
             .expect("Snapshot file missing. Run with UPDATE_SNAPSHOTS=1 to generate.");
-        assert_eq!(on_disk, expected, "AllowlistUpdated snapshot JSON schema changed!");
+        assert_eq!(
+            on_disk, expected,
+            "AllowlistUpdated snapshot JSON schema changed!"
+        );
     }
 }
 
@@ -719,9 +735,9 @@ fn test_event_snapshot_allowlist_token_removed() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let admin = Address::generate(&env);
     let treasury = Address::generate(&env);

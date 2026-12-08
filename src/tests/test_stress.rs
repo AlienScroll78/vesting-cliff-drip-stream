@@ -36,11 +36,7 @@ impl StressMockToken {
     pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
         let from_key = StressMockTokenKey::Balance(from);
         let to_key = StressMockTokenKey::Balance(to);
-        let from_balance = env
-            .storage()
-            .persistent()
-            .get(&from_key)
-            .unwrap_or(0_i128);
+        let from_balance = env.storage().persistent().get(&from_key).unwrap_or(0_i128);
         assert!(from_balance >= amount, "insufficient mock token balance");
         let to_balance = env.storage().persistent().get(&to_key).unwrap_or(0_i128);
         env.storage()
@@ -156,7 +152,12 @@ fn test_high_load_recipients_full_drain() {
 
     let sponsor = Address::generate(&env);
     let (token_id, _) = create_token(&env, &sponsor);
-    mint_to(&env, &token_id, &sponsor, deposit_per * RECIPIENT_COUNT as i128);
+    mint_to(
+        &env,
+        &token_id,
+        &sponsor,
+        deposit_per * RECIPIENT_COUNT as i128,
+    );
 
     let recipients: Vec<Address> = (0..RECIPIENT_COUNT)
         .map(|_| {
@@ -262,7 +263,10 @@ fn test_drain_1000_expired_streams() {
         });
         remaining_streams += usize::from(has_stream);
     }
-    assert_eq!(remaining_streams, 0, "draining must remove every stream key");
+    assert_eq!(
+        remaining_streams, 0,
+        "draining must remove every stream key"
+    );
 
     eprintln!(
         "drain_expired_stream average per call: {} CPU instructions, {} memory bytes",

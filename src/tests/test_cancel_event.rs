@@ -13,8 +13,8 @@ use soroban_sdk::{
     Address, Symbol, TryFromVal,
 };
 
-use crate::{
-    tests::{advance_ledger, create_vesting_stream, generate_addresses, register_contract, setup_env},
+use crate::tests::{
+    advance_ledger, create_vesting_stream, generate_addresses, register_contract, setup_env,
 };
 
 /// Cancelling before cliff emits StreamCancelled with released=0.
@@ -97,8 +97,8 @@ fn test_cancel_after_cliff_emits_event_with_split() {
         soroban_sdk::TryFromVal::try_from_val(&env, &data).unwrap();
     assert_eq!(ev_sponsor, sponsor);
     assert_eq!(ev_released, 1_000); // 100 ledgers * 10
-    assert_eq!(ev_refund, 1_000);   // remaining 100 ledgers * 10
-    assert_eq!(ev_ledger, 200);     // start=100, advanced 100 → ledger 200
+    assert_eq!(ev_refund, 1_000); // remaining 100 ledgers * 10
+    assert_eq!(ev_ledger, 200); // start=100, advanced 100 → ledger 200
 }
 
 /// Event is emitted at the exact cancellation ledger.
@@ -114,18 +114,16 @@ fn test_cancel_event_ledger_matches_current() {
     client.cancel_stream(&sponsor, &recipient, &0);
 
     let all_events = env.events().all();
-    let cancel_event = all_events
-        .iter()
-        .find(|(contract, topics, _)| {
-            if *contract != contract_id {
-                return false;
-            }
-            topics
-                .get(0)
-                .and_then(|t| Symbol::try_from_val(&env, &t).ok())
-                .map(|s| s == Symbol::new(&env, "StreamCancelled"))
-                .unwrap_or(false)
-        });
+    let cancel_event = all_events.iter().find(|(contract, topics, _)| {
+        if *contract != contract_id {
+            return false;
+        }
+        topics
+            .get(0)
+            .and_then(|t| Symbol::try_from_val(&env, &t).ok())
+            .map(|s| s == Symbol::new(&env, "StreamCancelled"))
+            .unwrap_or(false)
+    });
 
     let (_, _, data) = cancel_event.unwrap();
     let (_sponsor, _refund, _released, ev_ledger): (Address, i128, i128, u32) =
@@ -145,18 +143,16 @@ fn test_cancel_event_sponsor_field() {
     client.cancel_stream(&sponsor, &recipient, &0);
 
     let all_events = env.events().all();
-    let cancel_event = all_events
-        .iter()
-        .find(|(contract, topics, _)| {
-            if *contract != contract_id {
-                return false;
-            }
-            topics
-                .get(0)
-                .and_then(|t| Symbol::try_from_val(&env, &t).ok())
-                .map(|s| s == Symbol::new(&env, "StreamCancelled"))
-                .unwrap_or(false)
-        });
+    let cancel_event = all_events.iter().find(|(contract, topics, _)| {
+        if *contract != contract_id {
+            return false;
+        }
+        topics
+            .get(0)
+            .and_then(|t| Symbol::try_from_val(&env, &t).ok())
+            .map(|s| s == Symbol::new(&env, "StreamCancelled"))
+            .unwrap_or(false)
+    });
 
     let (_, _, data) = cancel_event.unwrap();
     let (ev_sponsor, _, _, _): (Address, i128, i128, u32) =

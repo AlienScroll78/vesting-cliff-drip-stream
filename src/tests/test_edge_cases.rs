@@ -5,8 +5,9 @@ use soroban_sdk::{testutils::Address as _, Address};
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
     tests::{
-        advance_ledger, setup_env,
+        advance_ledger,
         factory::StreamBuilder,
+        setup_env,
         token_helper::{create_token, mint_to},
     },
 };
@@ -55,7 +56,7 @@ fn test_multiple_independent_streams() {
     let claimed_a = client.claim_vested(&recipient_a).unwrap();
     let claimed_b = client.claim_vested(&recipient_b).unwrap();
 
-    assert_eq!(claimed_a, 700);   // 70 × 10
+    assert_eq!(claimed_a, 700); // 70 × 10
     assert_eq!(claimed_b, 1_050); // 70 × 15
     assert_eq!(token_client.balance(&recipient_a), 700);
     assert_eq!(token_client.balance(&recipient_b), 1_050);
@@ -96,8 +97,7 @@ fn test_incremental_claims_sum_to_total() {
     stream.client.claim_vested(&addrs.recipient).unwrap();
 
     // All 500 tokens claimed in total.
-    let token_client =
-        soroban_sdk::token::TokenClient::new(&env, &stream.token);
+    let token_client = soroban_sdk::token::TokenClient::new(&env, &stream.token);
     assert_eq!(token_client.balance(&addrs.recipient), 500);
 }
 
@@ -107,9 +107,12 @@ fn test_incremental_claims_sum_to_total() {
 /// must return DepositOverflow (error 5) rather than panic.
 #[test]
 fn test_claimable_amount_overflow_returns_error() {
-    use crate::error::VestingError;
     use crate::contract::{VestingDrips, VestingDripsClient};
-    use crate::tests::{setup_env, token_helper::{create_token, mint_to}};
+    use crate::error::VestingError;
+    use crate::tests::{
+        setup_env,
+        token_helper::{create_token, mint_to},
+    };
 
     let env = setup_env();
     let contract_id = env.register(VestingDrips, ());
@@ -148,9 +151,12 @@ fn test_claimable_amount_overflow_returns_error() {
 /// must return DepositOverflow rather than panic.
 #[test]
 fn test_claim_vested_overflow_returns_error() {
-    use crate::error::VestingError;
     use crate::contract::{VestingDrips, VestingDripsClient};
-    use crate::tests::{setup_env, token_helper::{create_token, mint_to}};
+    use crate::error::VestingError;
+    use crate::tests::{
+        setup_env,
+        token_helper::{create_token, mint_to},
+    };
 
     let env = setup_env();
     let contract_id = env.register(VestingDrips, ());
@@ -175,7 +181,10 @@ fn test_claim_vested_overflow_returns_error() {
         crate::storage::set_schedule(&env, &recipient, &schedule);
     });
 
-    let err = client.try_claim_vested(&recipient, &None).unwrap_err().unwrap();
+    let err = client
+        .try_claim_vested(&recipient, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::DepositOverflow,

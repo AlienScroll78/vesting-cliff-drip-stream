@@ -1,7 +1,7 @@
 // `#[contracttype]`/`#[contract]` emit inherent `impl` blocks with no doc
 // comments; rustc doesn't propagate item-level `#[allow]` onto
 // attribute-macro-generated sibling impls, so the allow has to be module-scoped.
-#![allow(missing_docs)]
+#![allow(missing_docs, clippy::too_many_arguments)]
 
 use soroban_sdk::{contract, contractimpl, contracttype, token, Address, BytesN, Env, String, Vec};
 
@@ -26,6 +26,9 @@ const MAX_FEE_BPS: u32 = 500;
 /// Maximum batch size for `batch_create_vesting_streams`.
 #[allow(dead_code)]
 const MAX_BATCH_SIZE: u32 = 20;
+
+/// Maximum number of milestones allowed in a milestone-based stream.
+const MAX_MILESTONES: u32 = 20;
 
 /// Consolidated statistics for a vesting stream.
 ///
@@ -118,11 +121,7 @@ impl VestingDrips {
     ///
     /// When the allowlist is non-empty, only listed tokens can be used in
     /// `create_vesting_stream`. An empty allowlist enables permissive mode.
-    pub fn add_allowed_token(
-        env: Env,
-        admin: Address,
-        token: Address,
-    ) -> Result<(), VestingError> {
+    pub fn add_allowed_token(env: Env, admin: Address, token: Address) -> Result<(), VestingError> {
         admin.require_auth();
         let stored_admin = storage::get_admin(&env).ok_or(VestingError::Unauthorized)?;
         if admin != stored_admin {
@@ -282,7 +281,7 @@ impl VestingDrips {
         // ── Normalise and validate metadata ───────────────────────────────────
         const MAX_METADATA_BYTES: u32 = 256;
         let metadata: Option<String> = match metadata {
-            Some(ref s) if s.len() == 0 => None,
+            Some(ref s) if s.is_empty() => None,
             Some(ref s) if s.len() > MAX_METADATA_BYTES => {
                 return Err(VestingError::MetadataTooLong);
             }
@@ -362,7 +361,7 @@ impl VestingDrips {
             version: 1,
             schema_version: crate::types::CURRENT_SCHEMA_VERSION,
         };
-        storage::set_schedule(&env, &recipient, &schedule);
+        storage::set_schedule_by_id(&env, &recipient, stream_id, &schedule);
         storage::add_sponsor_stream(&env, &sponsor, &recipient);
 
         events::emit_stream_created(
@@ -377,7 +376,7 @@ impl VestingDrips {
             &metadata,
         );
 
-        Ok(stream_id)
+        Ok(())
     }
 
     /// Creates a new cliff-vesting stream for `recipient` with optional metadata.
@@ -422,78 +421,22 @@ impl VestingDrips {
         sponsor: Address,
         recipient: Address,
         token: Address,
-        rate: i128,
-        cliff_duration: u32,
-        total_duration: u32,
-        metadata: Option<String>,
-    ) -> Result<(), VestingError> {
-        Self::create_vesting_stream(
-            env,
-            sponsor,
-            recipient,
-            token,
-            rate,
-            cliff_duration,
-            total_duration,
-            metadata,
-        )
-    }
-
-    // ── Batch stream creation (issue #718) ────────────────────────────────────
-
-    /// Creates multiple vesting streams in a single atomic transaction.
-    ///
-    /// All streams share the same `token`. Each entry in `streams` is a tuple of
-    /// `(recipient, rate, cliff_duration, total_duration)`.
-    ///
-    /// # Errors
-    /// * `BatchTooLarge`         – `streams.len()` > 20.
-    /// * `InvalidRate`           – Any rate is zero or negative.
-    /// * `InvalidDuration`       – Any total_duration ≤ cliff_duration.
-    /// * `ScheduleAlreadyExists` – Any recipient already has a stream.
-    /// * `DepositOverflow`       – Arithmetic overflow computing total deposit.
-    /// * `TransferFailed`        – Token transfer failed.
-    pub fn create_batch_streams(
-        env: Env,
-        sponsor: Address,
-        token: Address,
-        streams: Vec<(Address, i128, u32, u32)>,
+        milestones: Vec<(u32, u32)>,
+        end_ledger: u32,
+        total_deposit: i128,
     ) -> Result<(), VestingError> {
         storage::bump_instance(&env);
 
-        let n = streams.len();
-        if n > MAX_BATCH_SIZE {
-            return Err(VestingError::BatchTooLarge);
+        if sponsor == recipient {
+            return Err(VestingError::InvalidRecipient);
         }
-
-        // ── Validate all entries and compute total deposit ────────────────────
-        let mut total_deposit: i128 = 0;
-
-        for i in 0..n {
-            let (ref recipient, rate, cliff_duration, total_duration) = streams.get(i).unwrap();
-
-            if *recipient == sponsor {
-                return Err(VestingError::InvalidRecipient);
-            }
-            if rate <= 0 {
-                return Err(VestingError::InvalidRate);
-            }
-            if total_duration <= cliff_duration {
-                return Err(VestingError::InvalidDuration);
-            }
-            if storage::has_schedule(&env, recipient) {
-                return Err(VestingError::ScheduleAlreadyExists);
-            }
-
-            let deposit = calculate_total_deposit(rate, total_duration)?;
-            total_deposit = total_deposit
-                .checked_add(deposit)
-                .ok_or(VestingError::DepositOverflow)?;
+        if storage::has_milestone_schedule(&env, &recipient) {
+            return Err(VestingError::ScheduleAlreadyExists);
         }
 
         // ── Validate milestones ───────────────────────────────────────────────
         let n = milestones.len();
-        if n == 0 || n as u32 > MAX_MILESTONES {
+        if n == 0 || n > MAX_MILESTONES {
             return Err(VestingError::InvalidMilestones);
         }
 
@@ -501,7 +444,6 @@ impl VestingDrips {
         let mut prev_ledger: u32 = 0;
         let mut total_bps: u32 = 0;
 
-        // ── Transfer per-token deposits and create schedules ──────────────────
         for i in 0..n {
             let (m_ledger, m_bps) = milestones.get(i).unwrap();
             if m_ledger <= prev_ledger {
@@ -557,6 +499,115 @@ impl VestingDrips {
         Ok(())
     }
 
+    // ── Batch stream creation (issue #718) ────────────────────────────────────
+
+    /// Creates multiple vesting streams in a single atomic transaction.
+    ///
+    /// All streams share the same `token`. Each entry in `streams` is a tuple of
+    /// `(recipient, rate, cliff_duration, total_duration)`.
+    ///
+    /// # Errors
+    /// * `BatchTooLarge`         – `streams.len()` > 20.
+    /// * `InvalidRate`           – Any rate is zero or negative.
+    /// * `InvalidDuration`       – Any total_duration ≤ cliff_duration.
+    /// * `ScheduleAlreadyExists` – Any recipient already has a stream.
+    /// * `DepositOverflow`       – Arithmetic overflow computing total deposit.
+    /// * `TransferFailed`        – Token transfer failed.
+    pub fn create_batch_streams(
+        env: Env,
+        sponsor: Address,
+        token: Address,
+        streams: Vec<(Address, i128, u32, u32)>,
+    ) -> Result<(), VestingError> {
+        storage::bump_instance(&env);
+
+        let n = streams.len();
+        if n > MAX_BATCH_SIZE {
+            return Err(VestingError::BatchTooLarge);
+        }
+
+        // ── Validate all entries and compute total deposit ────────────────────
+        let mut total_deposit: i128 = 0;
+
+        for i in 0..n {
+            let (ref recipient, rate, cliff_duration, total_duration) = streams.get(i).unwrap();
+
+            if *recipient == sponsor {
+                return Err(VestingError::InvalidRecipient);
+            }
+            if rate <= 0 {
+                return Err(VestingError::InvalidRate);
+            }
+            if total_duration <= cliff_duration {
+                return Err(VestingError::InvalidDuration);
+            }
+            if storage::has_schedule(&env, recipient) {
+                return Err(VestingError::ScheduleAlreadyExists);
+            }
+
+            let deposit = calculate_total_deposit(rate, total_duration)?;
+            total_deposit = total_deposit
+                .checked_add(deposit)
+                .ok_or(VestingError::DepositOverflow)?;
+        }
+
+        sponsor.require_auth();
+
+        if total_deposit > 0 {
+            let token_client = token::Client::new(&env, &token);
+            token_client
+                .try_transfer(&sponsor, &env.current_contract_address(), &total_deposit)
+                .map_err(|_| VestingError::TransferFailed)?
+                .map_err(|_| VestingError::TransferFailed)?;
+        }
+
+        let start_ledger = env.ledger().sequence();
+        for i in 0..n {
+            let (recipient, rate, cliff_duration, total_duration) = streams.get(i).unwrap();
+            let cliff_ledger = start_ledger
+                .checked_add(cliff_duration)
+                .ok_or(VestingError::DepositOverflow)?;
+            let end_ledger = start_ledger
+                .checked_add(total_duration)
+                .ok_or(VestingError::DepositOverflow)?;
+
+            let schedule = VestingSchedule {
+                token: token.clone(),
+                sponsor: sponsor.clone(),
+                rate_per_ledger: rate,
+                start_ledger,
+                cliff_ledger,
+                end_ledger,
+                last_claimed_ledger: start_ledger,
+                total_claimed: 0,
+                claimed_amount: 0,
+                metadata: None,
+                paused_at_ledger: None,
+                accumulated_pause_ledgers: 0,
+                version: 1,
+                schema_version: crate::types::CURRENT_SCHEMA_VERSION,
+            };
+            storage::set_schedule(&env, &recipient, &schedule);
+            storage::add_sponsor_stream(&env, &sponsor, &recipient);
+
+            events::emit_stream_created(
+                &env,
+                &sponsor,
+                &recipient,
+                &token,
+                rate,
+                start_ledger,
+                cliff_ledger,
+                end_ledger,
+                &None,
+            );
+        }
+
+        events::emit_batch_stream_created(&env, &sponsor, n, total_deposit);
+
+        Ok(())
+    }
+
     /// Claims all unlocked milestones for `recipient`.
     ///
     /// Accumulates all milestones whose `ledger` is ≤ current ledger that have
@@ -601,117 +652,25 @@ impl VestingDrips {
 
         let token_client = token::Client::new(&env, &schedule.token);
         token_client
-            .try_transfer(
-                &env.current_contract_address(),
-                &recipient,
-                &claimable,
-            )
+            .try_transfer(&env.current_contract_address(), &recipient, &claimable)
             .map_err(|_| VestingError::TransferFailed)?
             .map_err(|_| VestingError::TransferFailed)?;
 
-            let schedule = VestingSchedule {
-                token: token.clone(),
-                sponsor: sponsor.clone(),
-                rate_per_ledger: rate,
-                start_ledger,
-                cliff_ledger,
-                end_ledger,
-                last_claimed_ledger: start_ledger,
-                total_claimed: 0,
-                claimed_amount: 0,
-                metadata: None,
-                paused_at_ledger: None,
-                accumulated_pause_ledgers: 0,
-                version: 1,
-            };
-            storage::set_schedule(&env, recipient, &schedule);
-            storage::add_sponsor_stream(&env, &sponsor, recipient);
+        schedule.next_milestone_idx = new_idx;
+        schedule.total_claimed = schedule
+            .total_claimed
+            .checked_add(claimable)
+            .ok_or(VestingError::DepositOverflow)?;
 
-            events::emit_stream_created(
-                &env,
-                &sponsor,
-                recipient,
-                token,
-                rate,
-                start_ledger,
-                cliff_ledger,
-                end_ledger,
-                &None,
-            );
+        if new_idx >= n {
+            storage::remove_milestone_schedule(&env, &recipient);
+        } else {
+            storage::set_milestone_schedule(&env, &recipient, &schedule);
         }
 
         events::emit_milestone_claimed(&env, &recipient, claimable);
 
         Ok(claimable)
-    }
-
-
-    /// Claims all vested tokens accrued since the last claim.
-    ///
-    /// The cliff must have been reached before any tokens can be withdrawn.
-    ///
-    /// ## Dust collection (Issue #322)
-    ///
-    /// At `end_ledger`, the claim returns `total_deposit − claimed_amount` to
-    /// ensure no sub-1-token dust remains locked in the vault forever.
-    ///
-    /// # Errors
-    /// * `ScheduleNotFound` – No stream exists for `recipient`.
-    /// * `CliffNotReached`  – Current ledger < `cliff_ledger`.
-    /// * `NothingToClaim`   – Claimable amount is zero.
-    pub fn claim_vested(
-        env: Env,
-        recipient: Address,
-        stream_id: Option<u32>,
-    ) -> Result<i128, VestingError> {
-        recipient.require_auth();
-
-        env.storage()
-            .instance()
-            .extend_ttl(259_200, 518_400);
-
-            prev_end = seg_end;
-        }
-
-        let end_ledger = prev_end;
-
-        let min_deposit = storage::get_min_deposit(&env);
-        if total_deposit < min_deposit {
-            return Err(VestingError::DepositBelowMinimum);
-        }
-
-        let token_client = token::Client::new(&env, &token);
-        token_client
-            .try_transfer(&sponsor, &env.current_contract_address(), &total_deposit)
-            .map_err(|_| VestingError::TransferFailed)?;
-
-        let schedule = VariableRateSchedule {
-            token: token.clone(),
-            sponsor: sponsor.clone(),
-            start_ledger,
-            cliff_ledger,
-            end_ledger,
-            last_claimed_ledger: start_ledger,
-            total_deposited: total_deposit,
-            claimed_amount: 0,
-            total_claimed: 0,
-            segments: rate_segments,
-            paused_at_ledger: None,
-        };
-        storage::set_variable_schedule(&env, &recipient, &schedule);
-
-        events::emit_variable_stream_created(
-            &env,
-            &sponsor,
-            &recipient,
-            &token,
-            start_ledger,
-            cliff_ledger,
-            end_ledger,
-            total_deposit,
-        );
-
-        Ok(())
     }
 
     // ── Pause / Resume (issue #719) ───────────────────────────────────────────
@@ -773,7 +732,9 @@ impl VestingDrips {
             return Err(VestingError::Unauthorized);
         }
 
-        let paused_at = schedule.paused_at_ledger.ok_or(VestingError::StreamNotPaused)?;
+        let paused_at = schedule
+            .paused_at_ledger
+            .ok_or(VestingError::StreamNotPaused)?;
 
         let current_ledger = env.ledger().sequence();
         let paused_duration = current_ledger.saturating_sub(paused_at);
@@ -812,41 +773,36 @@ impl VestingDrips {
 
         storage::bump_instance(&env);
 
-        let mut stream_ids = Vec::new(&env);
-        if let Some(stream_id) = stream_id {
-            stream_ids.push_back(stream_id);
-        } else {
-            stream_ids = storage::get_stream_ids(&env, &recipient);
-        }
+        let stream_ids = storage::get_stream_ids(&env, &recipient);
         if stream_ids.is_empty() {
             return Err(VestingError::ScheduleNotFound);
         }
 
         let current_ledger = env.ledger().sequence();
-        let specific_stream = stream_id.is_some();
+        let single_stream = stream_ids.len() == 1;
         let mut total_claimed = 0_i128;
 
         for stream_id in stream_ids.iter() {
-            let Some(mut schedule) = storage::get_schedule_by_id(&env, &recipient, stream_id) else {
-                if specific_stream {
+            let Some(mut schedule) = storage::get_schedule_by_id(&env, &recipient, stream_id)
+            else {
+                if single_stream {
                     return Err(VestingError::ScheduleNotFound);
                 }
                 continue;
             };
-            if schedule.paused_at_ledger.is_some() {
-                if specific_stream {
-                    return Err(VestingError::NothingToClaim);
-                }
-                continue;
-            }
             if current_ledger < schedule.cliff_ledger {
-                if specific_stream {
+                if single_stream {
                     return Err(VestingError::CliffNotReached);
                 }
                 continue;
             }
+            if schedule.paused_at_ledger.is_some() {
+                if single_stream {
+                    return Err(VestingError::StreamPaused);
+                }
+                continue;
+            }
 
-            schedule.increment_version()?;
             let duration = (schedule.end_ledger - schedule.start_ledger) as i128;
             let total_deposited = duration
                 .checked_mul(schedule.rate_per_ledger)
@@ -863,7 +819,7 @@ impl VestingDrips {
                     .ok_or(VestingError::DepositOverflow)?
             };
             if claimable_amount == 0 {
-                if specific_stream {
+                if single_stream {
                     return Err(VestingError::NothingToClaim);
                 }
                 continue;
@@ -905,13 +861,12 @@ impl VestingDrips {
                 events::emit_fee_taken(&env, &recipient, &treasury, fee_amount, net_amount);
             }
             // Transfer net amount to recipient.
-            let transfer_result = token_client.try_transfer(
-                &env.current_contract_address(),
-                &recipient,
-                &net_amount,
-            );
+            let transfer_result =
+                token_client.try_transfer(&env.current_contract_address(), &recipient, &net_amount);
             storage::release_lock(&env);
-            transfer_result.map_err(|_| VestingError::TransferFailed)?;
+            transfer_result
+                .map_err(|_| VestingError::TransferFailed)?
+                .map_err(|_| VestingError::TransferFailed)?;
 
             let active_end = current_ledger.min(schedule.end_ledger);
             schedule.last_claimed_ledger = active_end;
@@ -935,42 +890,7 @@ impl VestingDrips {
             return Err(VestingError::NothingToClaim);
         }
 
-        // Reentrancy guard: acquire lock before the outbound token transfer
-        // and release immediately after (Issue #13).
-        if storage::is_locked(&env) {
-            return Err(VestingError::Reentrancy);
-        }
-        storage::acquire_lock(&env);
-        let token_client = token::Client::new(&env, &schedule.token);
-        let transfer_result = token_client.try_transfer(
-            &env.current_contract_address(),
-            &recipient,
-            &claimable_amount,
-        );
-        storage::release_lock(&env);
-        transfer_result
-            .map_err(|_| VestingError::TransferFailed)?
-            .map_err(|_| VestingError::TransferFailed)?;
-
-        let active_end = current_ledger.min(schedule.end_ledger);
-        schedule.last_claimed_ledger = active_end;
-        schedule.total_claimed += claimable_amount;
-        schedule.claimed_amount += claimable_amount;
-
-        // Auto-cleanup: if the stream is fully claimed, remove the storage
-        // entry to reclaim rent (Issue #12).
-        let stream_finished = schedule.claimed_amount >= total_deposited;
-
-        if stream_finished {
-            storage::remove_schedule(&env, &recipient);
-            events::emit_stream_completed(&env, &recipient, &schedule.token);
-        } else {
-            storage::set_schedule(&env, &recipient, &schedule);
-        }
-
-        events::emit_tokens_claimed(&env, &recipient, claimable_amount, schedule.last_claimed_ledger);
-
-        Ok(claimable_amount)
+        Ok(total_claimed)
     }
 
     // ── Variable-rate stream ──────────────────────────────────────────────────
@@ -1167,9 +1087,8 @@ impl VestingDrips {
             return Err(VestingError::InvalidRecipient);
         }
 
-        let mut schedule =
-            storage::get_schedule_by_id(&env, &recipient, stream_id)
-                .ok_or(VestingError::ScheduleNotFound)?;
+        let mut schedule = storage::get_schedule_by_id(&env, &recipient, stream_id)
+            .ok_or(VestingError::ScheduleNotFound)?;
 
         if schedule.sponsor != sponsor {
             return Err(VestingError::Unauthorized);
@@ -1234,8 +1153,11 @@ impl VestingDrips {
                 return Err(VestingError::Reentrancy);
             }
             storage::acquire_lock(&env);
-            let r2 = token_client
-                .try_transfer(&env.current_contract_address(), &sponsor, &sponsor_refund);
+            let r2 = token_client.try_transfer(
+                &env.current_contract_address(),
+                &sponsor,
+                &sponsor_refund,
+            );
             storage::release_lock(&env);
             r2.map_err(|_| VestingError::TransferFailed)?
                 .map_err(|_| VestingError::TransferFailed)?;
@@ -1245,88 +1167,12 @@ impl VestingDrips {
         storage::remove_sponsor_stream(&env, &sponsor, &recipient);
 
         // Emit structured StreamCancelled event (closes #7)
-        events::emit_stream_cancelled(
-            &env,
-            &sponsor,
-            &recipient,
-            sponsor_refund,
-            recipient_share,
-        );
+        events::emit_stream_cancelled(&env, &sponsor, &recipient, sponsor_refund, recipient_share);
 
         Ok(())
     }
 
     // ── Stream transfer ───────────────────────────────────────────────────────
-
-    /// Transfers an active vesting stream from `current_recipient` to `new_recipient`.
-    ///
-    /// # Errors
-    /// * `ScheduleNotFound`    – No stream exists for `recipient`.
-    /// * `Unauthorized`        – Caller is not the stream's sponsor.
-    /// * `StreamAlreadyPaused` – Stream is already in paused state.
-    pub fn pause_stream(
-        env: Env,
-        sponsor: Address,
-        recipient: Address,
-    ) -> Result<(), VestingError> {
-        sponsor.require_auth();
-
-        let mut schedule =
-            storage::get_schedule(&env, &recipient).ok_or(VestingError::ScheduleNotFound)?;
-
-        if schedule.sponsor != sponsor {
-            return Err(VestingError::Unauthorized);
-        }
-        if schedule.paused_at_ledger.is_some() {
-            return Err(VestingError::StreamAlreadyPaused);
-        }
-
-        let current_ledger = env.ledger().sequence();
-        schedule.paused_at_ledger = Some(current_ledger);
-
-        storage::set_schedule(&env, &recipient, &schedule);
-        events::emit_stream_paused(&env, &recipient, &sponsor, current_ledger);
-
-        Ok(())
-    }
-
-    /// Resumes a paused stream, shifting end_ledger and cliff_ledger by the paused duration.
-    ///
-    /// # Errors
-    /// * `ScheduleNotFound` – No stream exists for `recipient`.
-    /// * `Unauthorized`     – Caller is not the stream's sponsor.
-    /// * `StreamNotPaused`  – Stream is not currently paused.
-    pub fn resume_stream(
-        env: Env,
-        sponsor: Address,
-        recipient: Address,
-    ) -> Result<(), VestingError> {
-        sponsor.require_auth();
-
-        let mut schedule =
-            storage::get_schedule(&env, &recipient).ok_or(VestingError::ScheduleNotFound)?;
-
-        if schedule.sponsor != sponsor {
-            return Err(VestingError::Unauthorized);
-        }
-
-        let paused_at = schedule.paused_at_ledger.ok_or(VestingError::StreamNotPaused)?;
-
-        let current_ledger = env.ledger().sequence();
-        let paused_duration = current_ledger.saturating_sub(paused_at);
-
-        schedule.accumulated_pause_ledgers = schedule
-            .accumulated_pause_ledgers
-            .saturating_add(paused_duration);
-        schedule.end_ledger = schedule.end_ledger.saturating_add(paused_duration);
-        schedule.cliff_ledger = schedule.cliff_ledger.saturating_add(paused_duration);
-        schedule.paused_at_ledger = None;
-
-        storage::set_schedule(&env, &recipient, &schedule);
-        events::emit_stream_resumed(&env, &recipient, &sponsor, schedule.end_ledger);
-
-        Ok(())
-    }
 
     /// Reassigns an active vesting stream from `current_recipient` to `new_recipient`.
     pub fn transfer_recipient(
@@ -1433,8 +1279,8 @@ impl VestingDrips {
             return Err(VestingError::ClawbackNotSupported);
         }
 
-        let remaining = (schedule.end_ledger - schedule.last_claimed_ledger) as i128
-            * schedule.rate_per_ledger;
+        let remaining =
+            (schedule.end_ledger - schedule.last_claimed_ledger) as i128 * schedule.rate_per_ledger;
 
         if remaining > 0 {
             let token_client = token::Client::new(&env, &schedule.token);
@@ -1552,6 +1398,7 @@ impl VestingDrips {
             let token_client = token::Client::new(&env, &schedule.token);
             token_client
                 .try_transfer(&env.current_contract_address(), &sponsor, &amount)
+                .map_err(|_| VestingError::TransferFailed)?
                 .map_err(|_| VestingError::TransferFailed)?;
         }
 
@@ -1602,8 +1449,7 @@ impl VestingDrips {
     pub fn keeper_bump(env: Env, recipient: Address) -> Result<(), VestingError> {
         // Read without modifying — ensure_ttl_for_stream is called inside
         // get_schedule_readonly to set the proactive TTL based on end_ledger.
-        storage::get_schedule_readonly(&env, &recipient)
-            .ok_or(VestingError::ScheduleNotFound)?;
+        storage::get_schedule_readonly(&env, &recipient).ok_or(VestingError::ScheduleNotFound)?;
 
         // Bump instance storage as well so it stays in sync.
         storage::bump_instance(&env);
@@ -1650,7 +1496,7 @@ impl VestingDrips {
             return Err(VestingError::Unauthorized);
         }
         if key == String::from_str(&env, "max_cliff_ratio") {
-            if value < 0 || value > 10_000 {
+            if !(0..=10_000).contains(&value) {
                 return Err(VestingError::InvalidRate);
             }
             storage::set_max_cliff_ratio(&env, value as u32);
@@ -1684,35 +1530,15 @@ impl VestingDrips {
     ) -> Result<(), VestingError> {
         admin.require_auth();
 
+        let stored_admin = storage::get_admin(&env).ok_or(VestingError::NotInitialized)?;
+        if stored_admin != admin {
+            return Err(VestingError::Unauthorized);
+        }
+
         let mut schedule =
             storage::get_schedule(&env, &recipient).ok_or(VestingError::ScheduleNotFound)?;
 
-        if schedule.version >= 1 {
-            return Ok(());
-        }
-
-        let drain_available_at = schedule.end_ledger.saturating_add(DRAIN_DELAY_LEDGERS);
-        if current < drain_available_at {
-            return Err(VestingError::DrainDelayNotExpired);
-        }
-
-        let total_deposited = ((schedule.end_ledger - schedule.start_ledger) as i128)
-            .checked_mul(schedule.rate_per_ledger)
-            .ok_or(VestingError::DepositOverflow)?;
-        let amount = total_deposited
-            .checked_sub(schedule.claimed_amount)
-            .ok_or(VestingError::DepositOverflow)?;
-
-        if amount > 0 {
-            let token_client = token::Client::new(&env, &schedule.token);
-            token_client
-                .try_transfer(&env.current_contract_address(), &sponsor, &amount)
-                .map_err(|_| VestingError::TransferFailed)?
-                .map_err(|_| VestingError::TransferFailed)?;
-        }
-
-        storage::remove_schedule(&env, &recipient);
-        events::emit_emergency_drain(&env, &recipient, &sponsor, amount);
+        crate::migration::migrate_schedule(&env, &recipient, &mut schedule);
 
         Ok(())
     }
@@ -1737,23 +1563,6 @@ impl VestingDrips {
         storage::get_schedule_readonly(&env, &recipient)
             .map(|s| s.version)
             .unwrap_or(0)
-    }
-
-    /// Returns the number of tokens claimable right now for `recipient`.
-    ///
-    /// Returns `0` if the cliff has not been reached or no schedule exists.
-    pub fn claimable_amount(env: Env, recipient: Address) -> i128 {
-        let Some(schedule) = storage::get_schedule_readonly(&env, &recipient) else {
-            return 0;
-        };
-        if schedule.paused_at_ledger.is_some() {
-            return 0;
-        }
-        let current_ledger = env.ledger().sequence();
-        if current_ledger < schedule.cliff_ledger {
-            return 0;
-        }
-        compute_claimable(&schedule, current_ledger)
     }
 
     /// Returns claimable amounts for `recipients` in input order.
@@ -1913,10 +1722,7 @@ impl VestingDrips {
     }
 
     /// Returns the variable-rate schedule for `recipient`.
-    pub fn get_variable_schedule(
-        env: Env,
-        recipient: Address,
-    ) -> Option<VariableRateSchedule> {
+    pub fn get_variable_schedule(env: Env, recipient: Address) -> Option<VariableRateSchedule> {
         storage::get_variable_schedule_readonly(&env, &recipient)
     }
 
@@ -1941,9 +1747,9 @@ impl VestingDrips {
             .checked_mul(schedule.rate_per_ledger)
             .ok_or(VestingError::DepositOverflow)?;
         if current_ledger >= schedule.end_ledger {
-            return Ok(total_deposited
+            return total_deposited
                 .checked_sub(schedule.claimed_amount)
-                .ok_or(VestingError::DepositOverflow)?);
+                .ok_or(VestingError::DepositOverflow);
         }
         let active_end = current_ledger.min(schedule.end_ledger);
         let elapsed = (active_end - schedule.last_claimed_ledger) as i128;
@@ -2012,6 +1818,23 @@ pub fn compute_variable_claimable(
     total
 }
 
+/// Computes the claimable amount for a fixed-rate schedule at `current_ledger`.
+fn compute_claimable(schedule: &VestingSchedule, current_ledger: u32) -> i128 {
+    if schedule.paused_at_ledger.is_some() || current_ledger < schedule.cliff_ledger {
+        return 0;
+    }
+    let duration = (schedule.end_ledger.saturating_sub(schedule.start_ledger)) as i128;
+    let total_deposited = duration.saturating_mul(schedule.rate_per_ledger);
+    if current_ledger >= schedule.end_ledger {
+        return total_deposited
+            .saturating_sub(schedule.claimed_amount)
+            .max(0);
+    }
+    let active_end = current_ledger.min(schedule.end_ledger);
+    let elapsed = (active_end.saturating_sub(schedule.last_claimed_ledger)) as i128;
+    elapsed.saturating_mul(schedule.rate_per_ledger).max(0)
+}
+
 /// Computes the full deposit for a stream.
 ///
 /// Uses fixed-point: `total_deposit = rate * total_duration / RATE_DECIMALS`.
@@ -2020,37 +1843,6 @@ pub fn calculate_total_deposit(rate: i128, total_duration: u32) -> Result<i128, 
         .checked_mul(total_duration as i128)
         .ok_or(VestingError::DepositOverflow)?;
     Ok(raw / RATE_DECIMALS)
-}
-
-/// Computes tokens claimable from a variable-rate stream between two ledgers.
-fn compute_variable_claimable(
-    segments: &Vec<RateSegment>,
-    from_ledger: u32,
-    to_ledger: u32,
-    _start_ledger: u32,
-) -> i128 {
-    let mut claimable: i128 = 0;
-    let mut prev_end = from_ledger;
-
-    for i in 0..segments.len() {
-        let seg = segments.get(i).unwrap();
-        if seg.end_ledger <= from_ledger {
-            prev_end = seg.end_ledger;
-            continue;
-        }
-        let seg_start = prev_end.max(from_ledger);
-        let seg_end = seg.end_ledger.min(to_ledger);
-        if seg_end > seg_start {
-            let duration = (seg_end - seg_start) as i128;
-            claimable = claimable.saturating_add(duration.saturating_mul(seg.rate));
-        }
-        prev_end = seg.end_ledger;
-        if seg.end_ledger >= to_ledger {
-            break;
-        }
-    }
-
-    claimable
 }
 
 // Issue #718: create_batch_streams and batch_create_vesting_streams are

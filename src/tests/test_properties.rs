@@ -58,7 +58,9 @@ fn setup_stream<'e>(
     let (token_id, token_client) = create_token(env, &sponsor);
     let deposit = rate * total as i128;
     mint_to(env, &token_id, &sponsor, deposit);
-    client.create_vesting_stream(&sponsor, &recipient, &token_id, &rate, &cliff, &total, &None);
+    client.create_vesting_stream(
+        &sponsor, &recipient, &token_id, &rate, &cliff, &total, &None,
+    );
     (sponsor, recipient, token_client)
 }
 

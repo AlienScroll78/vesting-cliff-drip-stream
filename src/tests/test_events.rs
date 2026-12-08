@@ -6,7 +6,9 @@ use soroban_sdk::{
 };
 
 use crate::{
-    tests::{advance_ledger, create_vesting_stream, generate_addresses, register_contract, setup_env},
+    tests::{
+        advance_ledger, create_vesting_stream, generate_addresses, register_contract, setup_env,
+    },
     types::RATE_DECIMALS,
 };
 
@@ -86,5 +88,8 @@ fn test_stream_transferred_event_emitted() {
         false
     });
 
-    assert!(found, "StreamTransferred event not found after transfer_stream");
+    assert!(
+        found,
+        "StreamTransferred event not found after transfer_stream"
+    );
 }

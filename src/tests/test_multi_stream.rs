@@ -49,21 +49,16 @@ fn create_multiple_streams(
     configs: &[(i128, u32, u32)],
 ) -> Vec<u32> {
     let mut stream_ids = Vec::new(env);
-    let total_deposit: i128 = configs.iter().map(|(rate, _, total)| rate * total as i128).sum();
+    let total_deposit: i128 = configs
+        .iter()
+        .map(|(rate, _, total)| rate * total as i128)
+        .sum();
     let (token_id, _) = crate::tests::setup_token(env, sponsor, total_deposit);
     let tc = soroban_sdk::token::TokenClient::new(env, &token_id);
     mint_to(env, &token_id, sponsor, total_deposit);
 
     for (rate, cliff, total) in configs {
-        client.create_vesting_stream(
-            sponsor,
-            recipient,
-            &token_id,
-            &rate,
-            &cliff,
-            &total,
-            &None,
-        );
+        client.create_vesting_stream(sponsor, recipient, &token_id, &rate, &cliff, &total, &None);
         stream_ids.push_back(client.get_stream_ids(recipient).last().unwrap());
     }
     stream_ids
@@ -79,11 +74,11 @@ fn test_multi_stream_creation_five_streams() {
 
     // Create 5 streams with different tokens, rates, and durations
     let configs = [
-        (RATE_DECIMALS * 10, 50, 200),   // 10 tokens/ledger, cliff 50, total 200
-        (RATE_DECIMALS * 5, 30, 150),    // 5 tokens/ledger, cliff 30, total 150
-        (RATE_DECIMALS * 20, 100, 500),  // 20 tokens/ledger, cliff 100, total 500
-        (RATE_DECIMALS * 2, 10, 50),     // 2 tokens/ledger, cliff 10, total 50
-        (RATE_DECIMALS * 15, 75, 300),   // 15 tokens/ledger, cliff 75, total 300
+        (RATE_DECIMALS * 10, 50, 200),  // 10 tokens/ledger, cliff 50, total 200
+        (RATE_DECIMALS * 5, 30, 150),   // 5 tokens/ledger, cliff 30, total 150
+        (RATE_DECIMALS * 20, 100, 500), // 20 tokens/ledger, cliff 100, total 500
+        (RATE_DECIMALS * 2, 10, 50),    // 2 tokens/ledger, cliff 10, total 50
+        (RATE_DECIMALS * 15, 75, 300),  // 15 tokens/ledger, cliff 75, total 300
     ];
 
     create_multiple_streams(&env, &client, &sponsor, &recipient, &configs);
@@ -163,9 +158,12 @@ fn test_claim_individual_stream() {
     assert!(claimed > 0, "Should claim some amount from stream 1");
 
     // Other streams should be unaffected
-    let remaining = client.claimable_amount(&recipient, &Some(0)) 
+    let remaining = client.claimable_amount(&recipient, &Some(0))
         + client.claimable_amount(&recipient, &Some(2));
-    assert!(remaining > 0, "Other streams should still have claimable amount");
+    assert!(
+        remaining > 0,
+        "Other streams should still have claimable amount"
+    );
 }
 
 #[test]
@@ -219,7 +217,7 @@ fn test_cancel_stream_removes_from_ids() {
     // Verify stream 2 is removed
     let stream_ids = client.get_stream_ids(&recipient);
     assert_eq!(stream_ids.len(), 4);
-    
+
     // Should have [0,1,3,4] (indices shift after removal)
     // Actually, get_stream_ids returns the original IDs, so it should be [0,1,3,4]
     assert_eq!(stream_ids.get(0), Some(0));
@@ -279,7 +277,9 @@ fn test_max_batch_size_20_streams() {
 
     // Get claimable batch for this recipient (within 20 limit)
     let recipients = Vec::from_array(&env, [recipient.clone()]);
-    let batch = client.get_claimable_batch(&Vec::from_array(&env, [recipient.clone()])).unwrap();
+    let batch = client
+        .get_claimable_batch(&Vec::from_array(&env, [recipient.clone()]))
+        .unwrap();
     assert_eq!(batch.len(), 1);
     let (_, amount) = batch.get(0).unwrap();
     assert!(amount > 0);
@@ -291,7 +291,10 @@ fn create_token_and_mint(
     sponsor: &Address,
     configs: &[(i128, u32, u32)],
 ) -> soroban_sdk::token::TokenClient {
-    let total_deposit: i128 = configs.iter().map(|(rate, _, total)| rate * total as i128).sum();
+    let total_deposit: i128 = configs
+        .iter()
+        .map(|(rate, _, total)| rate * total as i128)
+        .sum();
     let (token_id, _) = crate::tests::setup_token(env, sponsor, total_deposit);
     let tc = soroban_sdk::token::TokenClient::new(env, &token_id);
     mint_to(env, &token_id, sponsor, total_deposit);

@@ -34,11 +34,11 @@
 
 use soroban_sdk::{testutils::Address as _, Address, Env};
 
+use super::token_helper::{create_token, mint_to};
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
     tests::{advance_ledger, setup_env},
 };
-use super::token_helper::{create_token, mint_to};
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
@@ -252,7 +252,10 @@ pub fn cancelled_stream<'env>(env: &'env Env) -> (TestStream<'env>, Addresses) {
     let (stream, addrs) = StreamBuilder::default().build(env);
     // Cancel before the cliff – full refund path.
     advance_ledger(env, 20);
-    stream.client.cancel_stream(&addrs.sponsor, &addrs.recipient).unwrap();
+    stream
+        .client
+        .cancel_stream(&addrs.sponsor, &addrs.recipient)
+        .unwrap();
     (stream, addrs)
 }
 
@@ -346,6 +349,6 @@ mod tests {
         let schedule = stream.client.get_schedule(&addrs.recipient).unwrap();
         assert_eq!(schedule.rate_per_ledger, 5);
         assert_eq!(schedule.cliff_ledger, 120); // 100 + 20
-        assert_eq!(schedule.end_ledger, 200);   // 100 + 100
+        assert_eq!(schedule.end_ledger, 200); // 100 + 100
     }
 }

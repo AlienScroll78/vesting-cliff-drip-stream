@@ -37,9 +37,9 @@ fn test_create_transfer_failed_no_schedule_written() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -74,9 +74,9 @@ fn test_claim_transfer_failed_schedule_not_mutated() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -103,8 +103,7 @@ client.initialize(&_adm, &0u32, &_trs);
     // Schedule must be untouched — last_claimed_ledger not advanced.
     let schedule_after = client.get_schedule(&recipient).unwrap();
     assert_eq!(
-        schedule_after.last_claimed_ledger,
-        schedule_before.last_claimed_ledger,
+        schedule_after.last_claimed_ledger, schedule_before.last_claimed_ledger,
         "last_claimed_ledger must not advance when transfer fails"
     );
 }
@@ -119,9 +118,9 @@ fn test_claim_final_transfer_failed_schedule_preserved() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -160,9 +159,9 @@ fn test_cancel_recipient_frozen_schedule_not_removed() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -200,9 +199,9 @@ fn test_cancel_before_cliff_sponsor_frozen_schedule_not_removed() {
     let _adm_client = soroban_sdk::Address::generate(&env);
     let _trs_client = soroban_sdk::Address::generate(&env);
     client.initialize(&_adm_client, &0u32, &_trs_client);
-let _adm = soroban_sdk::Address::generate(&env);
-let _trs = soroban_sdk::Address::generate(&env);
-client.initialize(&_adm, &0u32, &_trs);
+    let _adm = soroban_sdk::Address::generate(&env);
+    let _trs = soroban_sdk::Address::generate(&env);
+    client.initialize(&_adm, &0u32, &_trs);
 
     let sponsor = Address::generate(&env);
     let recipient = Address::generate(&env);

@@ -1,9 +1,11 @@
 // `#[contracttype]` emits an inherent `impl Type { spec_xdr() }` with no doc
 // comment of its own; rustc doesn't propagate item-level `#[allow]` onto
 // attribute-macro-generated sibling impls, so the allow has to be module-scoped.
-#![allow(missing_docs)]
+#![allow(missing_docs, clippy::too_many_arguments)]
 
-use soroban_sdk::{contracttype, symbol_short, Address, BytesN, Env, String, Symbol, Vec};
+use soroban_sdk::{
+    contracttype, symbol_short, xdr::ToXdr, Address, BytesN, Env, String, Symbol, Vec,
+};
 
 use crate::types::TokenAllocation;
 
@@ -102,12 +104,7 @@ pub fn emit_milestone_stream_created(
 ) {
     env.events().publish(
         (symbol_short!("vc_ms_cr"), recipient.clone()),
-        (
-            sponsor.clone(),
-            token.clone(),
-            total_deposited,
-            end_ledger,
-        ),
+        (sponsor.clone(), token.clone(), total_deposited, end_ledger),
     );
 }
 
@@ -165,10 +162,7 @@ pub fn emit_stream_cancelled(
 ) {
     let ledger = env.ledger().sequence();
     env.events().publish(
-        (
-            Symbol::new(env, "StreamCancelled"),
-            recipient.clone(),
-        ),
+        (Symbol::new(env, "StreamCancelled"), recipient.clone()),
         (
             sponsor.clone(),
             refund_to_sponsor,
@@ -182,11 +176,7 @@ pub fn emit_stream_cancelled(
 ///
 /// Topics: `["StreamTransferred", current_recipient]`
 /// Data:   `(new_recipient)`
-pub fn emit_stream_transferred(
-    env: &Env,
-    current_recipient: &Address,
-    new_recipient: &Address,
-) {
+pub fn emit_stream_transferred(env: &Env, current_recipient: &Address, new_recipient: &Address) {
     env.events().publish(
         (
             Symbol::new(env, "StreamTransferred"),
@@ -197,62 +187,8 @@ pub fn emit_stream_transferred(
 }
 
 /// Emitted when a recipient's stream is transferred to a new address.
-pub fn emit_recipient_transferred(
-    env: &Env,
-    current_recipient: &Address,
-    new_recipient: &Address,
-) {
+pub fn emit_recipient_transferred(env: &Env, current_recipient: &Address, new_recipient: &Address) {
     emit_stream_transferred(env, current_recipient, new_recipient);
-}
-
-/// Emitted when a stream is paused.
-pub fn emit_stream_paused(
-    env: &Env,
-    recipient: &Address,
-    sponsor: &Address,
-    paused_at_ledger: u32,
-) {
-    env.events().publish(
-        (symbol_short!("vc_pause"), recipient.clone()),
-        (sponsor.clone(), paused_at_ledger),
-    );
-}
-
-/// Emitted when a paused stream is resumed.
-pub fn emit_stream_resumed(
-    env: &Env,
-    recipient: &Address,
-    sponsor: &Address,
-    new_end_ledger: u32,
-) {
-    env.events().publish(
-        (symbol_short!("vc_resum"), recipient.clone()),
-        (sponsor.clone(), new_end_ledger),
-    );
-}
-
-/// Emitted when a milestone is claimed.
-pub fn emit_milestone_claimed(env: &Env, recipient: &Address, amount: i128) {
-    env.events().publish(
-        (symbol_short!("vc_ms_cl"), recipient.clone()),
-        amount,
-    );
-}
-
-/// Emitted when the allowlist is updated.
-pub fn emit_allowlist_updated(env: &Env, admin: &Address, token: &Address, added: bool) {
-    env.events().publish(
-        (Symbol::new(env, "AllowlistUpdated"), admin.clone()),
-        (token.clone(), added),
-    );
-}
-
-/// Emitted when the contract is upgraded.
-pub fn emit_contract_upgraded(env: &Env, admin: &Address, new_wasm_hash: &BytesN<32>) {
-    env.events().publish(
-        (Symbol::new(env, "ContractUpgraded"), admin.clone()),
-        new_wasm_hash.clone(),
-    );
 }
 
 /// Emitted when a protocol fee is collected on a claim.
@@ -269,27 +205,6 @@ pub fn emit_fee_taken(
     env.events().publish(
         (symbol_short!("vc_fee"), recipient.clone()),
         (treasury.clone(), fee_amount, net_amount),
-    );
-}
-
-/// Emitted when a protocol fee is collected.
-pub fn emit_fee_collected(env: &Env, sponsor: &Address, treasury: &Address, amount: i128) {
-    env.events().publish(
-        (Symbol::new(env, "FeeCollected"), sponsor.clone()),
-        (treasury.clone(), amount),
-    );
-}
-
-/// Emitted when an emergency drain occurs.
-pub fn emit_emergency_drain(
-    env: &Env,
-    recipient: &Address,
-    sponsor: &Address,
-    amount: i128,
-) {
-    env.events().publish(
-        (symbol_short!("vc_emdrn"), recipient.clone()),
-        (sponsor.clone(), amount),
     );
 }
 
@@ -331,7 +246,7 @@ pub fn emit_stream_clawed_back(
     let ledger = env.ledger().sequence();
 
     // Compute SHA-256 of the reason string for machine-readable compliance indexing.
-    let reason_bytes = reason.to_xdr(env);
+    let reason_bytes = reason.clone().to_xdr(env);
     let reason_hash = env.crypto().sha256(&reason_bytes);
 
     let data = StreamClawedBackData {
@@ -339,7 +254,7 @@ pub fn emit_stream_clawed_back(
         recipient: recipient.clone(),
         token: token.clone(),
         amount_recovered: amount,
-        reason_hash,
+        reason_hash: reason_hash.into(),
         ledger,
     };
 
@@ -453,12 +368,7 @@ pub fn emit_stream_resumed(env: &Env, recipient: &Address, sponsor: &Address, ne
 ///
 /// Topics: `["BatchStreamCreated", sponsor]`
 /// Data:   `(count, total_deposit)`
-pub fn emit_batch_stream_created(
-    env: &Env,
-    sponsor: &Address,
-    count: u32,
-    total_deposit: i128,
-) {
+pub fn emit_batch_stream_created(env: &Env, sponsor: &Address, count: u32, total_deposit: i128) {
     env.events().publish(
         (Symbol::new(env, "BatchStreamCreated"), sponsor.clone()),
         (count, total_deposit),
@@ -523,11 +433,7 @@ pub fn emit_multi_stream_created(
 /// The per-token amounts are implicit from the stored allocations and can be
 /// reconstructed off-chain from the ledger range.
 #[allow(dead_code)]
-pub fn emit_multi_tokens_claimed(
-    env: &Env,
-    recipient: &Address,
-    ledger_claimed_through: u32,
-) {
+pub fn emit_multi_tokens_claimed(env: &Env, recipient: &Address, ledger_claimed_through: u32) {
     env.events().publish(
         (symbol_short!("vmt_clm"), recipient.clone()),
         ledger_claimed_through,

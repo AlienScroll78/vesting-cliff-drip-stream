@@ -5,8 +5,8 @@ use soroban_sdk::{Address, Env};
 use crate::{
     error::VestingError,
     tests::{
-        setup_env,
         factory::{cancelled_stream, post_cliff_stream, pre_cliff_stream},
+        setup_env,
     },
 };
 
@@ -17,7 +17,10 @@ fn test_cancel_before_cliff_full_refund() {
     // pre_cliff_stream is at ledger 120, cliff at 150 – not yet passed.
     let (stream, addrs) = pre_cliff_stream(&env);
 
-    stream.client.cancel_stream(&addrs.sponsor, &addrs.recipient).unwrap();
+    stream
+        .client
+        .cancel_stream(&addrs.sponsor, &addrs.recipient)
+        .unwrap();
 
     // Schedule is gone.
     assert!(stream.client.get_schedule(&addrs.recipient).is_none());
@@ -30,7 +33,10 @@ fn test_cancel_after_cliff_splits_tokens() {
     // post_cliff_stream(50) → ledger 200 (100 ledgers past start).
     let (stream, addrs) = post_cliff_stream(&env, 50);
 
-    stream.client.cancel_stream(&addrs.sponsor, &addrs.recipient).unwrap();
+    stream
+        .client
+        .cancel_stream(&addrs.sponsor, &addrs.recipient)
+        .unwrap();
 
     // Schedule is removed.
     assert!(stream.client.get_schedule(&addrs.recipient).is_none());

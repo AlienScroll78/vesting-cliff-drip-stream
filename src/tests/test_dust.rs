@@ -8,8 +8,8 @@
 
 use soroban_sdk::testutils::Address as _;
 
-use crate::{
-    tests::{advance_ledger, create_vesting_stream, generate_addresses, register_contract, setup_env},
+use crate::tests::{
+    advance_ledger, create_vesting_stream, generate_addresses, register_contract, setup_env,
 };
 
 // ── Dust collection at end_ledger ─────────────────────────────────────────────
@@ -31,7 +31,10 @@ fn test_claim_at_end_ledger_returns_full_deposit() {
     advance_ledger(&env, 100);
 
     let claimed = client.claim_vested(&recipient, &None);
-    assert_eq!(claimed, 700, "full deposit should be returned at end_ledger");
+    assert_eq!(
+        claimed, 700,
+        "full deposit should be returned at end_ledger"
+    );
     assert_eq!(token_client.balance(&recipient), 700);
     // Stream must be deleted after full claim
     assert!(client.get_schedule(&recipient).is_none());
@@ -65,7 +68,11 @@ fn test_partial_then_dust_claim() {
     let dust_claim = client.claim_vested(&recipient, &None);
     // 30 − 21 = 9
     assert_eq!(dust_claim, 9);
-    assert_eq!(token_client.balance(&recipient), 30, "recipient must hold full deposit");
+    assert_eq!(
+        token_client.balance(&recipient),
+        30,
+        "recipient must hold full deposit"
+    );
     assert!(client.get_schedule(&recipient).is_none());
 }
 
@@ -101,7 +108,10 @@ fn test_claimable_amount_past_end_ledger() {
     // Skip past end_ledger by 500 ledgers without claiming
     advance_ledger(&env, 500);
     let claimable = client.claimable_amount(&recipient);
-    assert_eq!(claimable, 100, "all 100 tokens still claimable past end_ledger");
+    assert_eq!(
+        claimable, 100,
+        "all 100 tokens still claimable past end_ledger"
+    );
 }
 
 /// Claiming past end_ledger returns the full deposit in one shot.

@@ -1,7 +1,7 @@
 #![cfg(test)]
 
-pub mod token_helper;
 pub mod factory;
+pub mod token_helper;
 
 pub mod invariants;
 
@@ -11,8 +11,8 @@ mod test_cancel;
 mod test_cancel_event;
 mod test_claim;
 mod test_clawback;
-mod test_cliff_ratio;
 mod test_cliff_boundary;
+mod test_cliff_ratio;
 mod test_config;
 mod test_coverage;
 mod test_create;
@@ -25,6 +25,8 @@ mod test_events;
 mod test_fees;
 mod test_golden_path;
 mod test_initialize;
+mod test_invalid_token;
+mod test_multi_stream;
 mod test_mutation_score;
 mod test_mutations_extended;
 mod test_properties;
@@ -32,6 +34,7 @@ mod test_rate_too_low;
 mod test_recipient_transfer;
 mod test_reentrancy;
 mod test_snapshots;
+mod test_sponsor_streams;
 mod test_sponsor_streams;
 mod test_storage_mutations;
 mod test_stream_status;
@@ -44,9 +47,6 @@ mod test_upgrade_event;
 mod test_variable_rate;
 mod test_versioning;
 mod test_views;
-mod test_sponsor_streams;
-mod test_invalid_token;
-mod test_multi_stream;
 
 pub use soroban_sdk::{
     testutils::{Address as _, Ledger, LedgerInfo},

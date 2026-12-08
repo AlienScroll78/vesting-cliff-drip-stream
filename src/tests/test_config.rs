@@ -32,7 +32,11 @@ fn test_set_config_max_cliff_ratio() {
     let client = VestingDripsClient::new(&env, &contract_id);
     client.initialize(&admin, &0u32, &treasury);
 
-    client.set_config(&admin, &String::from_str(&env, "max_cliff_ratio"), &3_000i128);
+    client.set_config(
+        &admin,
+        &String::from_str(&env, "max_cliff_ratio"),
+        &3_000i128,
+    );
 
     let val = client.get_config(&String::from_str(&env, "max_cliff_ratio"));
     assert_eq!(val, 3_000);
@@ -69,7 +73,11 @@ fn test_set_config_invalid_max_cliff_ratio_rejected() {
     client.initialize(&admin, &0u32, &treasury);
 
     let err = client
-        .try_set_config(&admin, &String::from_str(&env, "max_cliff_ratio"), &10_001i128)
+        .try_set_config(
+            &admin,
+            &String::from_str(&env, "max_cliff_ratio"),
+            &10_001i128,
+        )
         .unwrap_err();
     assert_eq!(err.unwrap_err(), VestingError::InvalidRate);
 }

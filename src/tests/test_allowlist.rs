@@ -5,7 +5,10 @@ use soroban_sdk::{testutils::Address as _, Address, Env};
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
     error::VestingError,
-    tests::{setup_env, token_helper::{create_token, mint_to}},
+    tests::{
+        setup_env,
+        token_helper::{create_token, mint_to},
+    },
 };
 
 // ── Issue #320: Token allowlist ───────────────────────────────────────────────
@@ -32,8 +35,7 @@ fn test_empty_allowlist_is_permissive() {
     mint_to(&env, &token_id, &sponsor, 2_000);
 
     // No allowlist configured — should succeed.
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 }
 
 /// After adding a token, creating a stream with it succeeds.
@@ -50,8 +52,7 @@ fn test_allowed_token_can_create_stream() {
 
     client.add_allowed_token(&admin, &token_id);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 }
 
 /// Using a token not in the (non-empty) allowlist is rejected.
@@ -105,8 +106,7 @@ fn test_removed_token_is_rejected() {
     client.remove_allowed_token(&admin, &token_id);
 
     // Now the allowlist is empty again (permissive) — stream should succeed.
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 }
 
 /// get_allowed_tokens returns the correct set.
@@ -116,8 +116,7 @@ fn test_get_allowed_tokens() {
     let client = make_client(&env);
 
     let admin = Address::generate(&env);
-    let (token_a_admin, token_b_admin) =
-        (Address::generate(&env), Address::generate(&env));
+    let (token_a_admin, token_b_admin) = (Address::generate(&env), Address::generate(&env));
     let (token_a, _) = create_token(&env, &token_a_admin);
     let (token_b, _) = create_token(&env, &token_b_admin);
 

@@ -15,11 +15,17 @@ use soroban_sdk::{testutils::Address as _, Address};
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
     error::VestingError,
-    tests::{advance_ledger, setup_env, token_helper::{create_token, mint_to}},
+    tests::{
+        advance_ledger, setup_env,
+        token_helper::{create_token, mint_to},
+    },
 };
 
 /// Helper: create a contract with a given fee_bps and treasury.
-fn make_client_with_fee(env: &soroban_sdk::Env, fee_bps: u32) -> (VestingDripsClient, Address, Address) {
+fn make_client_with_fee(
+    env: &soroban_sdk::Env,
+    fee_bps: u32,
+) -> (VestingDripsClient, Address, Address) {
     let contract_id = env.register(VestingDrips, ());
     let client = VestingDripsClient::new(env, &contract_id);
     let admin = Address::generate(env);
@@ -48,7 +54,11 @@ fn test_zero_fee_recipient_gets_full_amount() {
 
     // With 0 bps fee, recipient gets the full claimable amount.
     assert!(claimed > 0, "should have claimed something");
-    assert_eq!(token_client.balance(&treasury), 0, "treasury should receive nothing at 0 bps");
+    assert_eq!(
+        token_client.balance(&treasury),
+        0,
+        "treasury should receive nothing at 0 bps"
+    );
     assert_eq!(token_client.balance(&recipient), claimed);
 }
 
@@ -103,8 +113,16 @@ fn test_fee_500_bps_max_fee() {
     let net = client.claim_vested(&recipient, &None).unwrap();
 
     // fee = 200 * 500 / 10_000 = 10; net = 190
-    assert_eq!(token_client.balance(&treasury), 10, "treasury should receive 5% (10 tokens)");
-    assert_eq!(token_client.balance(&recipient), 190, "recipient should receive 190 tokens");
+    assert_eq!(
+        token_client.balance(&treasury),
+        10,
+        "treasury should receive 5% (10 tokens)"
+    );
+    assert_eq!(
+        token_client.balance(&recipient),
+        190,
+        "recipient should receive 190 tokens"
+    );
     assert_eq!(net, 190, "return value should be net amount");
 }
 
@@ -114,8 +132,15 @@ fn test_fee_above_500_bps_rejected() {
     let env = setup_env();
     let (client, admin, treasury) = make_client_with_fee(&env, 0);
 
-    let err = client.try_set_fee(&admin, &501u32, &treasury).unwrap_err().unwrap();
-    assert_eq!(err, VestingError::InvalidRate, "fee_bps > 500 must return InvalidRate");
+    let err = client
+        .try_set_fee(&admin, &501u32, &treasury)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(
+        err,
+        VestingError::InvalidRate,
+        "fee_bps > 500 must return InvalidRate"
+    );
 }
 
 /// fee_bps > 500 is also rejected by initialize.
@@ -127,8 +152,15 @@ fn test_initialize_rejects_fee_above_500_bps() {
     let admin = Address::generate(&env);
     let treasury = Address::generate(&env);
 
-    let err = client.try_initialize(&admin, &501u32, &treasury).unwrap_err().unwrap();
-    assert_eq!(err, VestingError::InvalidRate, "initialize must reject fee_bps > 500");
+    let err = client
+        .try_initialize(&admin, &501u32, &treasury)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(
+        err,
+        VestingError::InvalidRate,
+        "initialize must reject fee_bps > 500"
+    );
 }
 
 /// get_fee_config returns the configured values.
@@ -141,7 +173,10 @@ fn test_get_fee_config_returns_configured_values() {
 
     let (fee_bps, config_treasury) = client.get_fee_config().unwrap();
     assert_eq!(fee_bps, 250, "get_fee_config must return configured bps");
-    assert_eq!(config_treasury, treasury, "get_fee_config must return configured treasury");
+    assert_eq!(
+        config_treasury, treasury,
+        "get_fee_config must return configured treasury"
+    );
 }
 
 /// get_fee_config returns 0 bps when no fee is set.
@@ -151,7 +186,10 @@ fn test_get_fee_config_returns_zero_when_not_set() {
     let (client, _, _) = make_client_with_fee(&env, 0);
 
     let (fee_bps, _) = client.get_fee_config().unwrap();
-    assert_eq!(fee_bps, 0, "get_fee_config must return 0 when no fee configured");
+    assert_eq!(
+        fee_bps, 0,
+        "get_fee_config must return 0 when no fee configured"
+    );
 }
 
 /// Multiple claims all apply the fee correctly.

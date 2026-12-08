@@ -22,10 +22,7 @@
 //! 7. `contract.rs: end_ledger`: `current >= end_ledger` (full claim / dust collection boundary)
 //!    - Mutant: replace `>=` with `>` (killed by verifying full deposit claimed at `current == end_ledger`).
 
-use soroban_sdk::{
-    testutils::Address as _,
-    Address, Env, Vec,
-};
+use soroban_sdk::{testutils::Address as _, Address, Env, Vec};
 
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
@@ -35,11 +32,13 @@ use crate::{
 };
 
 const START_LEDGER: u32 = 100;
-const CLIFF_DURATION: u32 = 50;  // cliff at ledger 150
+const CLIFF_DURATION: u32 = 50; // cliff at ledger 150
 const TOTAL_DURATION: u32 = 200; // end at ledger 300
 const RATE: i128 = 10 * RATE_DECIMALS; // 10 tokens/ledger
 
-fn setup_stream_fixture<'a>(env: &'a Env) -> (VestingDripsClient<'a>, Address, Address, Address, u32, u32) {
+fn setup_stream_fixture<'a>(
+    env: &'a Env,
+) -> (VestingDripsClient<'a>, Address, Address, Address, u32, u32) {
     let (_contract_id, client) = register_contract(env);
     let (sponsor, recipient) = generate_addresses(env);
     let total_deposit = (TOTAL_DURATION as i128) * RATE;
@@ -60,7 +59,14 @@ fn setup_stream_fixture<'a>(env: &'a Env) -> (VestingDripsClient<'a>, Address, A
     let cliff_ledger = START_LEDGER + CLIFF_DURATION;
     let end_ledger = START_LEDGER + TOTAL_DURATION;
 
-    (client, sponsor, recipient, token_id, cliff_ledger, end_ledger)
+    (
+        client,
+        sponsor,
+        recipient,
+        token_id,
+        cliff_ledger,
+        end_ledger,
+    )
 }
 
 /// Kills mutant: `is_cliff_passed` operator `>=` replaced with `>` or `<=`.
@@ -72,17 +78,26 @@ fn test_is_cliff_passed_boundary_kills_gte_mutants() {
     // 1. At cliff - 1 (ledger 149): cliff not yet passed
     advance_ledger(&env, CLIFF_DURATION - 1);
     assert_eq!(env.ledger().sequence(), cliff_ledger - 1);
-    assert!(!client.is_cliff_passed(&recipient), "cliff - 1 must return false");
+    assert!(
+        !client.is_cliff_passed(&recipient),
+        "cliff - 1 must return false"
+    );
 
     // 2. At cliff exact (ledger 150): cliff is passed (kills `>=` -> `>`)
     advance_ledger(&env, 1);
     assert_eq!(env.ledger().sequence(), cliff_ledger);
-    assert!(client.is_cliff_passed(&recipient), "cliff exact must return true (kills >= to > mutant)");
+    assert!(
+        client.is_cliff_passed(&recipient),
+        "cliff exact must return true (kills >= to > mutant)"
+    );
 
     // 3. At cliff + 1 (ledger 151): cliff is passed
     advance_ledger(&env, 1);
     assert_eq!(env.ledger().sequence(), cliff_ledger + 1);
-    assert!(client.is_cliff_passed(&recipient), "cliff + 1 must return true");
+    assert!(
+        client.is_cliff_passed(&recipient),
+        "cliff + 1 must return true"
+    );
 }
 
 /// Kills mutant: `claimable_amount` operator `<` replaced with `<=`.
@@ -94,7 +109,11 @@ fn test_claimable_amount_boundary_kills_lt_mutants() {
     // 1. At cliff - 1 (ledger 149): 0 claimable before cliff
     advance_ledger(&env, CLIFF_DURATION - 1);
     assert_eq!(env.ledger().sequence(), cliff_ledger - 1);
-    assert_eq!(client.claimable_amount(&recipient), 0, "claimable at cliff - 1 must be 0");
+    assert_eq!(
+        client.claimable_amount(&recipient),
+        0,
+        "claimable at cliff - 1 must be 0"
+    );
 
     // 2. At cliff exact (ledger 150): accrued tokens available (kills `<` -> `<=`)
     advance_ledger(&env, 1);
@@ -126,7 +145,10 @@ fn test_claim_vested_boundary_kills_cliff_not_reached_mutant() {
     // 1. At cliff - 1 (ledger 149): claim fails with CliffNotReached
     advance_ledger(&env, CLIFF_DURATION - 1);
     assert_eq!(env.ledger().sequence(), cliff_ledger - 1);
-    let err = client.try_claim_vested(&recipient, &None).unwrap_err().unwrap();
+    let err = client
+        .try_claim_vested(&recipient, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::CliffNotReached);
 
     // 2. At cliff exact (ledger 150): claim succeeds (kills `<` -> `<=`)
@@ -134,7 +156,10 @@ fn test_claim_vested_boundary_kills_cliff_not_reached_mutant() {
     assert_eq!(env.ledger().sequence(), cliff_ledger);
     let claimed = client.claim_vested(&recipient, &None);
     let expected_claim = (CLIFF_DURATION as i128) * RATE;
-    assert_eq!(claimed, expected_claim, "claim at cliff exact must succeed (kills < to <= mutant)");
+    assert_eq!(
+        claimed, expected_claim,
+        "claim at cliff exact must succeed (kills < to <= mutant)"
+    );
 }
 
 /// Kills mutant: `stream_status` operator `<` replaced with `<=` in PreCliff check.
@@ -151,7 +176,11 @@ fn test_stream_status_boundary_kills_status_mutants() {
     // 2. At cliff exact: Active (kills `<` -> `<=`)
     advance_ledger(&env, 1);
     assert_eq!(env.ledger().sequence(), cliff_ledger);
-    assert_eq!(client.stream_status(&recipient), StreamStatus::Active, "status at cliff must be Active");
+    assert_eq!(
+        client.stream_status(&recipient),
+        StreamStatus::Active,
+        "status at cliff must be Active"
+    );
 
     // 3. At end_ledger - 1: Active
     advance_ledger(&env, TOTAL_DURATION - CLIFF_DURATION - 1);
@@ -161,7 +190,11 @@ fn test_stream_status_boundary_kills_status_mutants() {
     // 4. At end_ledger exact: Expired (kills `<` -> `<=`)
     advance_ledger(&env, 1);
     assert_eq!(env.ledger().sequence(), end_ledger);
-    assert_eq!(client.stream_status(&recipient), StreamStatus::Expired, "status at end_ledger must be Expired");
+    assert_eq!(
+        client.stream_status(&recipient),
+        StreamStatus::Expired,
+        "status at end_ledger must be Expired"
+    );
 }
 
 /// Kills mutant: `cancel_stream` operator `>=` replaced with `>` in recipient refund check.

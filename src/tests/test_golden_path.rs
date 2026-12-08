@@ -43,9 +43,9 @@ fn test_golden_path_10_day_vesting() {
     // With rate = RATE_DECIMALS * 10 (10 tokens/ledger) and duration = 172_800:
     //   deposit = (RATE_DECIMALS * 10) * 172_800 / RATE_DECIMALS = 1_728_000.
     let rate_per_ledger: i128 = RATE_DECIMALS * 10; // 10 tokens/ledger (scaled)
-    let cliff_duration: u32 = 17_280;               // ~1 day
-    let total_duration: u32 = 172_800;              // ~10 days
-    let total_deposit: i128 = 1_728_000;            // 10 * 172_800
+    let cliff_duration: u32 = 17_280; // ~1 day
+    let total_duration: u32 = 172_800; // ~10 days
+    let total_deposit: i128 = 1_728_000; // 10 * 172_800
 
     // Mint exactly total_deposit tokens to the sponsor.
     let (token_id, _) = setup_token(&env, &sponsor, total_deposit);
@@ -53,7 +53,7 @@ fn test_golden_path_10_day_vesting() {
 
     let start_ledger = env.ledger().sequence(); // 100
     let cliff_ledger = start_ledger + cliff_duration; // 17_380
-    let end_ledger = start_ledger + total_duration;   // 172_900
+    let end_ledger = start_ledger + total_duration; // 172_900
 
     // ── Checkpoint 1: After creation ─────────────────────────────────────────
     // Sponsor balance starts at total_deposit; after creation it should be 0
@@ -82,7 +82,9 @@ fn test_golden_path_10_day_vesting() {
     );
 
     // Verify the stream was stored correctly.
-    let schedule = client.get_schedule(&recipient).expect("schedule must exist after creation");
+    let schedule = client
+        .get_schedule(&recipient)
+        .expect("schedule must exist after creation");
     assert_eq!(schedule.start_ledger, start_ledger);
     assert_eq!(schedule.cliff_ledger, cliff_ledger);
     assert_eq!(schedule.end_ledger, end_ledger);
@@ -164,7 +166,7 @@ fn test_golden_path_10_day_vesting() {
     // Tokens accrued over those 77_760 ledgers = 77_760 * 10 = 777_600.
 
     let post_cliff_duration: u32 = total_duration - cliff_duration; // 155_520
-    let half_post_cliff: u32 = post_cliff_duration / 2;             // 77_760
+    let half_post_cliff: u32 = post_cliff_duration / 2; // 77_760
     advance_ledger(&env, half_post_cliff); // sequence = 17_380 + 77_760 = 95_140
 
     let expected_at_half: i128 = half_post_cliff as i128 * 10; // 777_600
@@ -233,10 +235,10 @@ fn test_golden_path_10_day_vesting() {
 /// the numerical relationships between the scenario parameters.
 #[test]
 fn test_golden_path_ledger_arithmetic() {
-    const RATE: i128 = 10;                      // tokens per ledger
-    const CLIFF_DURATION: u32 = 17_280;         // ledgers
-    const TOTAL_DURATION: u32 = 172_800;        // ledgers
-    const TOTAL_DEPOSIT: i128 = 1_728_000;      // tokens
+    const RATE: i128 = 10; // tokens per ledger
+    const CLIFF_DURATION: u32 = 17_280; // ledgers
+    const TOTAL_DURATION: u32 = 172_800; // ledgers
+    const TOTAL_DEPOSIT: i128 = 1_728_000; // tokens
 
     // Verify total_deposit = rate × total_duration
     assert_eq!(
@@ -252,11 +254,17 @@ fn test_golden_path_ledger_arithmetic() {
     // Verify post-cliff half = rate × (total_duration - cliff_duration) / 2
     let post_cliff: u32 = TOTAL_DURATION - CLIFF_DURATION;
     let half_post_cliff_accrual: i128 = RATE * (post_cliff / 2) as i128;
-    assert_eq!(half_post_cliff_accrual, 777_600, "half post-cliff accrual == 777_600 tokens");
+    assert_eq!(
+        half_post_cliff_accrual, 777_600,
+        "half post-cliff accrual == 777_600 tokens"
+    );
 
     // Verify remaining after cliff claim = total_deposit - cliff_accrual
     let remaining: i128 = TOTAL_DEPOSIT - cliff_accrual;
-    assert_eq!(remaining, 1_555_200, "remaining after cliff claim == 1_555_200 tokens");
+    assert_eq!(
+        remaining, 1_555_200,
+        "remaining after cliff claim == 1_555_200 tokens"
+    );
 
     // Verify cliff_accrual + remaining == total_deposit
     assert_eq!(

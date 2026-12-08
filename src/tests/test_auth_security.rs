@@ -146,15 +146,7 @@ fn test_auth_security_create_stream_no_sponsor_auth() {
     // No auth mocked → host panics when sponsor.require_auth() is checked
     // inside create_vesting_stream. The attacker cannot open a drain on the
     // sponsor's token balance.
-    let _ = client.create_vesting_stream(
-        &sponsor,
-        &recipient,
-        &token_id,
-        &10,
-        &10,
-        &100,
-        &None,
-    );
+    let _ = client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &10, &100, &None);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════

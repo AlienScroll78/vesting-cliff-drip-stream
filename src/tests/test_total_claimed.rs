@@ -159,7 +159,7 @@ fn test_total_claimed_equals_deposit_after_full_claim() {
 
     // Claim again past end_ledger (stream finishes, schedule removed).
     advance_ledger(&env, 50); // ledger 210, past end_ledger 200
-    // At this point get_schedule still exists until the final claim commits.
+                              // At this point get_schedule still exists until the final claim commits.
     let c2 = client.claim_vested(&recipient);
     assert_eq!(c2, 400); // remaining 40 ledgers × 10
 

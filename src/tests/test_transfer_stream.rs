@@ -9,8 +9,8 @@
 
 #![cfg(test)]
 
-use soroban_sdk::{testutils::Address as _, Address, Symbol, TryFromVal};
 use soroban_sdk::testutils::Events as _;
+use soroban_sdk::{testutils::Address as _, Address, Symbol, TryFromVal};
 
 use crate::{
     error::VestingError,
@@ -50,7 +50,10 @@ fn test_transfer_stream_basic() {
     assert_eq!(transferred.start_ledger, original.start_ledger);
     assert_eq!(transferred.cliff_ledger, original.cliff_ledger);
     assert_eq!(transferred.end_ledger, original.end_ledger);
-    assert_eq!(transferred.last_claimed_ledger, original.last_claimed_ledger);
+    assert_eq!(
+        transferred.last_claimed_ledger,
+        original.last_claimed_ledger
+    );
     assert_eq!(transferred.total_claimed, original.total_claimed);
     assert_eq!(transferred.metadata, original.metadata);
 }
@@ -63,8 +66,7 @@ fn test_new_recipient_can_claim_after_transfer() {
     let (sponsor, old_recipient) = generate_addresses(&env);
     let new_recipient = Address::generate(&env);
 
-    let (token_id, _) =
-        create_vesting_stream(&env, &client, &sponsor, &old_recipient, 10, 50, 200);
+    let (token_id, _) = create_vesting_stream(&env, &client, &sponsor, &old_recipient, 10, 50, 200);
     let tc = soroban_sdk::token::TokenClient::new(&env, &token_id);
 
     client.transfer_stream(&old_recipient, &new_recipient);
@@ -183,8 +185,7 @@ fn test_transfer_preserves_claim_state() {
     let (sponsor, old_recipient) = generate_addresses(&env);
     let new_recipient = Address::generate(&env);
 
-    let (token_id, _) =
-        create_vesting_stream(&env, &client, &sponsor, &old_recipient, 10, 50, 200);
+    let (token_id, _) = create_vesting_stream(&env, &client, &sponsor, &old_recipient, 10, 50, 200);
 
     // Claim 100 ledgers' worth as old_recipient
     advance_ledger(&env, 100);

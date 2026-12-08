@@ -1,10 +1,9 @@
 #![cfg(test)]
 
-use crate::{
-    tests::{
-        advance_ledger, setup_env,
-        factory::{at_cliff_stream, fully_claimed_stream, post_cliff_stream, pre_cliff_stream},
-    },
+use crate::tests::{
+    advance_ledger,
+    factory::{at_cliff_stream, fully_claimed_stream, post_cliff_stream, pre_cliff_stream},
+    setup_env,
 };
 
 /// `claimable_amount` returns 0 before the cliff.
@@ -122,7 +121,11 @@ fn test_get_claimable_batch_preserves_order_and_returns_zero_for_unknown() {
 
     let recipients = Vec::from_array(
         &env,
-        [unknown_recipient.clone(), first_recipient.clone(), second_recipient.clone()],
+        [
+            unknown_recipient.clone(),
+            first_recipient.clone(),
+            second_recipient.clone(),
+        ],
     );
     let claimable = client.get_claimable_batch(&recipients).unwrap();
 

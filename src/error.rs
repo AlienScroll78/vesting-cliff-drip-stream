@@ -25,7 +25,6 @@ use soroban_sdk::contracterror;
 #[repr(u32)]
 pub enum VestingError {
     // ── Stable public codes (1–26) ────────────────────────────────────────────
-
     /// **Code 1** — No active vesting schedule exists for the given recipient.
     ScheduleNotFound = 1,
 
@@ -142,7 +141,6 @@ pub enum VestingError {
     ClawbackNotSupported = 26,
 
     // ── Implementation-only codes (27+) ───────────────────────────────────────
-
     /// **Code 27** — The token address is not a valid SAC (Stellar Asset
     /// Contract). Detected by probing `try_balance` before storing the schedule.
     InvalidToken = 27,

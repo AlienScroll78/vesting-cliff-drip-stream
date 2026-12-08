@@ -5,7 +5,10 @@ use soroban_sdk::{testutils::Address as _, Address};
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
     error::VestingError,
-    tests::{setup_env, factory::{pre_cliff_stream, StreamBuilder}},
+    tests::{
+        factory::{pre_cliff_stream, StreamBuilder},
+        setup_env,
+    },
 };
 
 use super::token_helper::{create_token, mint_to};
@@ -48,7 +51,15 @@ fn test_create_stream_zero_rate_fails() {
     let (sponsor, recipient) = generate_addresses(&env);
 
     let err = client
-        .try_create_vesting_stream(&sponsor, &recipient, &Address::generate(&env), &0, &50, &200, &None)
+        .try_create_vesting_stream(
+            &sponsor,
+            &recipient,
+            &Address::generate(&env),
+            &0,
+            &50,
+            &200,
+            &None,
+        )
         .unwrap_err();
 
     assert_eq!(err, Ok(VestingError::InvalidRate));
@@ -242,14 +253,7 @@ fn test_multiple_streams_for_one_recipient_get_distinct_ids() {
 
     let err = stream
         .client
-        .create_vesting_stream(
-            &addrs.sponsor,
-            &addrs.recipient,
-            &token_id2,
-            &10,
-            &50,
-            &200,
-        )
+        .create_vesting_stream(&addrs.sponsor, &addrs.recipient, &token_id2, &10, &50, &200)
         .unwrap_err();
 
     assert_eq!(err, Ok(VestingError::InvalidRecipient));
@@ -267,6 +271,6 @@ fn test_create_stream_custom_params_via_builder() {
 
     let schedule = stream.client.get_schedule(&addrs.recipient).unwrap();
     assert_eq!(schedule.rate_per_ledger, 5);
-    assert_eq!(schedule.cliff_ledger, 130);  // 100 + 30
-    assert_eq!(schedule.end_ledger,   220);  // 100 + 120
+    assert_eq!(schedule.cliff_ledger, 130); // 100 + 30
+    assert_eq!(schedule.end_ledger, 220); // 100 + 120
 }

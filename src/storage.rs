@@ -38,7 +38,12 @@ pub const DEFAULT_MIN_RATE: i128 = 1;
 /// # Notes
 /// Skipped entirely when the key does not exist, because `extend_ttl` on a
 /// missing entry is an error rather than a no-op.
-pub fn bump_persistent<K: soroban_sdk::TryIntoVal<Env, soroban_sdk::Val> + soroban_sdk::IntoVal<Env, soroban_sdk::Val>>(env: &Env, key: &K) {
+pub fn bump_persistent<
+    K: soroban_sdk::TryIntoVal<Env, soroban_sdk::Val> + soroban_sdk::IntoVal<Env, soroban_sdk::Val>,
+>(
+    env: &Env,
+    key: &K,
+) {
     if env.storage().persistent().has(key) {
         env.storage().persistent().extend_ttl(
             key,
@@ -70,6 +75,7 @@ pub fn compute_stream_ttl(env: &Env, end_ledger: u32) -> u32 {
 }
 
 /// Extends TTL for a schedule key based on the stream's own duration.
+#[allow(dead_code)]
 pub fn ensure_ttl_for_stream(env: &Env, recipient: &Address, schedule: &VestingSchedule) {
     ensure_ttl_for_stream_id(env, recipient, 0, schedule);
 }
@@ -84,11 +90,9 @@ pub fn ensure_ttl_for_stream_id(
     if env.storage().persistent().has(&key) {
         let ttl = compute_stream_ttl(env, schedule.end_ledger);
         if ttl > PERSISTENT_LEDGER_THRESHOLD {
-            env.storage().persistent().extend_ttl(
-                &key,
-                PERSISTENT_LEDGER_THRESHOLD,
-                ttl,
-            );
+            env.storage()
+                .persistent()
+                .extend_ttl(&key, PERSISTENT_LEDGER_THRESHOLD, ttl);
         }
     }
     env.storage()
@@ -114,24 +118,46 @@ pub fn ensure_ttl_for_stream_id(
 /// module; see [`get_schedule_readonly`] for a note on why that name is
 /// currently misleading.
 pub fn get_schedule(env: &Env, recipient: &Address) -> Option<VestingSchedule> {
-    let key = DataKey::Schedule(recipient.clone());
+    get_schedule_by_id(env, recipient, 0)
+}
+
+/// Returns the fixed-rate [`VestingSchedule`] for `(recipient, stream_id)`, extending TTL.
+pub fn get_schedule_by_id(
+    env: &Env,
+    recipient: &Address,
+    stream_id: u32,
+) -> Option<VestingSchedule> {
+    let key = DataKey::ScheduleById(recipient.clone(), stream_id);
     let mut schedule = env
         .storage()
         .persistent()
-        .get::<DataKey, VestingSchedule>(&key)?;
+        .get::<DataKey, VestingSchedule>(&key)
+        .or_else(|| {
+            if stream_id == 0 {
+                env.storage()
+                    .persistent()
+                    .get::<DataKey, VestingSchedule>(&DataKey::Schedule(recipient.clone()))
+            } else {
+                None
+            }
+        })?;
     // Apply forward-compatible schema migration before returning.
     // This is a no-op when the record is already at CURRENT_SCHEMA_VERSION.
     crate::migration::migrate_schedule(env, recipient, &mut schedule);
-    ensure_ttl_for_stream(env, recipient, &schedule);
+    ensure_ttl_for_stream_id(env, recipient, stream_id, &schedule);
     Some(schedule)
 }
 
 /// Returns the vesting schedule for `recipient` without modifying TTL.
 pub fn get_schedule_readonly(env: &Env, recipient: &Address) -> Option<VestingSchedule> {
-    let key = DataKey::Schedule(recipient.clone());
     env.storage()
         .persistent()
-        .get::<DataKey, VestingSchedule>(&key)
+        .get::<DataKey, VestingSchedule>(&DataKey::ScheduleById(recipient.clone(), 0))
+        .or_else(|| {
+            env.storage()
+                .persistent()
+                .get::<DataKey, VestingSchedule>(&DataKey::Schedule(recipient.clone()))
+        })
 }
 
 /// Reports whether a fixed-rate schedule exists for `recipient`.
@@ -168,7 +194,11 @@ pub fn set_schedule_by_id(
     }
     if let Some(next_id) = stream_id.checked_add(1) {
         let next_key = DataKey::NextStreamId(recipient.clone());
-        let stored_next = env.storage().persistent().get::<DataKey, u32>(&next_key).unwrap_or(0);
+        let stored_next = env
+            .storage()
+            .persistent()
+            .get::<DataKey, u32>(&next_key)
+            .unwrap_or(0);
         if stored_next < next_id {
             env.storage().persistent().set(&next_key, &next_id);
         }
@@ -201,17 +231,21 @@ pub fn remove_schedule_by_id(env: &Env, recipient: &Address, stream_id: u32) {
 
 pub fn next_stream_id(env: &Env, recipient: &Address) -> Result<u32, crate::error::VestingError> {
     let key = DataKey::NextStreamId(recipient.clone());
-    let next_id = env.storage().persistent().get::<DataKey, u32>(&key).unwrap_or_else(|| {
-        if env
-            .storage()
-            .persistent()
-            .has(&DataKey::Schedule(recipient.clone()))
-        {
-            1
-        } else {
-            0
-        }
-    });
+    let next_id = env
+        .storage()
+        .persistent()
+        .get::<DataKey, u32>(&key)
+        .unwrap_or_else(|| {
+            if env
+                .storage()
+                .persistent()
+                .has(&DataKey::Schedule(recipient.clone()))
+            {
+                1
+            } else {
+                0
+            }
+        });
     let following_id = next_id
         .checked_add(1)
         .ok_or(crate::error::VestingError::DepositOverflow)?;
@@ -237,7 +271,10 @@ pub fn get_stream_ids(env: &Env, recipient: &Address) -> Vec<u32> {
             .persistent()
             .has(&DataKey::ScheduleById(recipient.clone(), stream_id))
             || (stream_id == 0
-                    && env.storage().persistent().has(&DataKey::Schedule(recipient.clone())))
+                && env
+                    .storage()
+                    .persistent()
+                    .has(&DataKey::Schedule(recipient.clone())))
         {
             ids.push_back(stream_id);
         }
@@ -247,7 +284,10 @@ pub fn get_stream_ids(env: &Env, recipient: &Address) -> Vec<u32> {
             .storage()
             .persistent()
             .has(&DataKey::ScheduleById(recipient.clone(), 0))
-            || env.storage().persistent().has(&DataKey::Schedule(recipient.clone())))
+            || env
+                .storage()
+                .persistent()
+                .has(&DataKey::Schedule(recipient.clone())))
     {
         ids.push_back(0);
     }
@@ -297,7 +337,10 @@ pub fn get_variable_schedule(env: &Env, recipient: &Address) -> Option<VariableR
 /// mutate state because a read that writes cannot be simulated cheaply and can
 /// surprise callers relying on read-only RPC behaviour. Tracked for correction
 /// in #856.
-pub fn get_variable_schedule_readonly(env: &Env, recipient: &Address) -> Option<VariableRateSchedule> {
+pub fn get_variable_schedule_readonly(
+    env: &Env,
+    recipient: &Address,
+) -> Option<VariableRateSchedule> {
     let key = DataKey::VariableSchedule(recipient.clone());
     env.storage()
         .persistent()
@@ -471,49 +514,6 @@ pub fn set_treasury(env: &Env, treasury: &Address) {
     env.storage().instance().set(&DataKey::Treasury, treasury);
 }
 
-pub fn set_fee_bps(env: &Env, fee_bps: u32) {
-    env.storage().instance().set(&DataKey::FeeBps, &fee_bps);
-}
-
-pub fn get_treasury(env: &Env) -> Option<Address> {
-    env.storage()
-        .instance()
-        .get::<DataKey, Address>(&DataKey::Treasury)
-}
-
-pub fn set_treasury(env: &Env, treasury: &Address) {
-    env.storage().instance().set(&DataKey::Treasury, treasury);
-}
-
-pub fn get_min_deposit(env: &Env) -> i128 {
-    env.storage()
-        .instance()
-        .get::<DataKey, i128>(&DataKey::MinDeposit)
-        .unwrap_or(DEFAULT_MIN_DEPOSIT)
-}
-
-pub fn set_min_deposit(env: &Env, min_deposit: i128) {
-    env.storage()
-        .instance()
-        .set(&DataKey::MinDeposit, &min_deposit);
-}
-
-#[allow(dead_code)]
-pub fn is_token_allowed(env: &Env, token: &Address) -> bool {
-    let tokens = get_allowed_tokens(env);
-    if tokens.is_empty() {
-        return true;
-    }
-    tokens.contains(token)
-}
-
-pub fn get_allowed_tokens(env: &Env) -> Vec<Address> {
-    env.storage()
-        .instance()
-        .get::<DataKey, Vec<Address>>(&DataKey::AllowedTokens)
-        .unwrap_or_else(|| Vec::new(env))
-}
-
 /// Stores the protocol fee (in basis points) and its treasury address.
 ///
 /// # Arguments
@@ -523,15 +523,6 @@ pub fn get_allowed_tokens(env: &Env) -> Vec<Address> {
 pub fn set_fee(env: &Env, fee_bps: u32, treasury: &Address) {
     env.storage().instance().set(&DataKey::FeeBps, &fee_bps);
     env.storage().instance().set(&DataKey::Treasury, treasury);
-}
-
-/// Default maximum cliff ratio: 50% of total duration (in basis points).
-pub const DEFAULT_MAX_CLIFF_RATIO_BPS: u32 = 5_000;
-
-/// Sets both fee_bps and treasury atomically.
-pub fn set_fee(env: &Env, fee_bps: u32, treasury: &Address) {
-    set_fee_bps(env, fee_bps);
-    set_treasury(env, treasury);
 }
 
 pub fn get_min_deposit(env: &Env) -> i128 {
@@ -602,10 +593,13 @@ pub fn remove_allowed_token(env: &Env, token: &Address) {
             new_list.push_back(addr);
         }
     }
-    env.storage().instance().set(&DataKey::AllowedTokens, &new_list);
+    env.storage()
+        .instance()
+        .set(&DataKey::AllowedTokens, &new_list);
 }
 
 /// Returns `true` if `token` is in the allowlist, or if the allowlist is empty (permissive mode).
+#[allow(dead_code)]
 pub fn is_token_allowed(env: &Env, token: &Address) -> bool {
     let list = get_allowed_tokens(env);
     if list.is_empty() {

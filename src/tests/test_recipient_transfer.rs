@@ -4,7 +4,9 @@ use soroban_sdk::{testutils::Address as _, Address};
 
 use crate::{
     error::VestingError,
-    tests::{advance_ledger, create_vesting_stream, generate_addresses, register_contract, setup_env},
+    tests::{
+        advance_ledger, create_vesting_stream, generate_addresses, register_contract, setup_env,
+    },
 };
 
 #[test]
@@ -14,7 +16,8 @@ fn test_transfer_recipient_success() {
     let (sponsor, current_recipient) = generate_addresses(&env);
     let new_recipient = Address::generate(&env);
 
-    let (token_id, _) = create_vesting_stream(&env, &client, &sponsor, &current_recipient, 10, 50, 200);
+    let (token_id, _) =
+        create_vesting_stream(&env, &client, &sponsor, &current_recipient, 10, 50, 200);
 
     // Current recipient transfers stream to new recipient
     client.transfer_recipient(&current_recipient, &new_recipient);

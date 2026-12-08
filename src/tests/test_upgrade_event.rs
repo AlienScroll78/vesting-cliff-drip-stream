@@ -58,7 +58,10 @@ fn test_upgrade_rejects_non_admin() {
     client.initialize(&admin, &0u32, &treasury(&env));
 
     let mock_hash = BytesN::from_array(&env, &[7u8; 32]);
-    let err = client.try_upgrade(&attacker, &mock_hash).unwrap_err().unwrap();
+    let err = client
+        .try_upgrade(&attacker, &mock_hash)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, Ok(VestingError::Unauthorized));
 }
 

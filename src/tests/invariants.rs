@@ -20,10 +20,7 @@
 
 use soroban_sdk::Address;
 
-use crate::{
-    contract::VestingDripsClient,
-    tests::setup_env,
-};
+use crate::{contract::VestingDripsClient, tests::setup_env};
 
 /// Asserts all mathematical and logical invariants for the stream belonging to
 /// `recipient`.  Panics with a descriptive message if any invariant is violated.
@@ -36,8 +33,8 @@ pub fn assert_stream_invariants(client: &VestingDripsClient, recipient: &Address
         None => return, // stream not found — no invariants to check
     };
 
-    let total_deposited = schedule.rate_per_ledger
-        * (schedule.end_ledger - schedule.start_ledger) as i128;
+    let total_deposited =
+        schedule.rate_per_ledger * (schedule.end_ledger - schedule.start_ledger) as i128;
 
     // ── Invariant 1: total_claimed ≤ total_deposited ──────────────────────────
     assert!(
@@ -105,12 +102,9 @@ pub fn assert_stream_invariants(client: &VestingDripsClient, recipient: &Address
 
     // ── Invariant 8: total_claimed == claimed_amount ──────────────────────────
     assert_eq!(
-        schedule.total_claimed,
-        schedule.claimed_amount,
+        schedule.total_claimed, schedule.claimed_amount,
         "INVARIANT VIOLATED: total_claimed ({}) != claimed_amount ({}) for recipient {:?}",
-        schedule.total_claimed,
-        schedule.claimed_amount,
-        recipient,
+        schedule.total_claimed, schedule.claimed_amount, recipient,
     );
 
     // ── Invariant 9: accumulated_pause_ledgers <= total_duration ─────────────
@@ -268,7 +262,12 @@ mod tests {
         client.claim_vested(&recipient);
 
         let v1 = client.get_schedule(&recipient).unwrap().version;
-        assert!(v1 > v0, "version must increase after claim: {} -> {}", v0, v1);
+        assert!(
+            v1 > v0,
+            "version must increase after claim: {} -> {}",
+            v0,
+            v1
+        );
         assert_stream_invariants(&client, &recipient);
     }
 }

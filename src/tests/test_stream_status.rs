@@ -6,7 +6,10 @@ use soroban_sdk::{testutils::Address as _, Address};
 
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
-    tests::{advance_ledger, setup_env, token_helper::{create_token, mint_to}},
+    tests::{
+        advance_ledger, setup_env,
+        token_helper::{create_token, mint_to},
+    },
     types::StreamStatus,
 };
 

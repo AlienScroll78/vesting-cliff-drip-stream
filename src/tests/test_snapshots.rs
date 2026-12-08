@@ -17,11 +17,11 @@ use soroban_sdk::{
     Address, IntoVal,
 };
 
+use super::token_helper::{create_token, mint_to};
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
     tests::{advance_ledger, setup_env},
 };
-use super::token_helper::{create_token, mint_to};
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -69,7 +69,13 @@ fn make_stream() -> TestStream<'static> {
     client
         .create_vesting_stream(&sponsor, &recipient, &token, &10, &50, &200, &None)
         .unwrap();
-    TestStream { env: unsafe { std::ptr::read(env) }, client, sponsor, recipient, token }
+    TestStream {
+        env: unsafe { std::ptr::read(env) },
+        client,
+        sponsor,
+        recipient,
+        token,
+    }
 }
 
 // ── snapshot assertion ────────────────────────────────────────────────────────
@@ -82,11 +88,7 @@ fn make_stream() -> TestStream<'static> {
 /// ```
 /// Addresses are replaced with stable placeholder strings so snapshots are
 /// deterministic across test runs.
-fn assert_event_snapshot(
-    env: &soroban_sdk::Env,
-    snapshot_name: &str,
-    topic_symbol: &str,
-) {
+fn assert_event_snapshot(env: &soroban_sdk::Env, snapshot_name: &str, topic_symbol: &str) {
     let events = env.events().all();
 
     // Find the event whose first topic matches the symbol.
@@ -96,16 +98,12 @@ fn assert_event_snapshot(
         topics.first().map(|t| t == expected).unwrap_or(false)
     });
 
-    let event = event.unwrap_or_else(|| {
-        panic!("No event with topic symbol '{}' found", topic_symbol)
-    });
+    let event =
+        event.unwrap_or_else(|| panic!("No event with topic symbol '{}' found", topic_symbol));
 
     // Build a simplified JSON representation using the Debug output of the
     // soroban types (stable enough for snapshot comparison).
-    let json = format!(
-        "{{\"topics\":{:?},\"data\":{:?}}}",
-        event.1, event.2
-    );
+    let json = format!("{{\"topics\":{:?},\"data\":{:?}}}", event.1, event.2);
 
     match read_snapshot(snapshot_name) {
         None => {
@@ -223,4 +221,3 @@ fn snapshot_event_stream_cancelled() {
 
     assert_event_snapshot(&env, "event_stream_cancelled.snap", "vc_cancel");
 }
-

@@ -34,8 +34,7 @@ fn create_var_stream(
         prev = end;
     }
     let (token_id, _) = setup_token(env, sponsor, deposit);
-    client
-        .create_variable_rate_stream(sponsor, recipient, &token_id, &cliff_duration, &segments);
+    client.create_variable_rate_stream(sponsor, recipient, &token_id, &cliff_duration, &segments);
     token_id
 }
 
@@ -312,7 +311,10 @@ fn test_claim_variable_before_cliff_fails() {
 
     advance_ledger(&env, 10); // still before cliff
 
-    let err = client.try_claim_variable_vested(&recipient).unwrap_err().unwrap();
+    let err = client
+        .try_claim_variable_vested(&recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, VestingError::CliffNotReached);
 }
 
@@ -334,8 +336,7 @@ fn test_max_10_segments_accepted() {
     }
 
     let (token_id, _) = setup_token(&env, &sponsor, total_deposit);
-    client
-        .create_variable_rate_stream(&sponsor, &recipient, &token_id, &5, &segments);
+    client.create_variable_rate_stream(&sponsor, &recipient, &token_id, &5, &segments);
 
     let sched = client.get_variable_schedule(&recipient).unwrap();
     assert_eq!(sched.segments.len(), 10);

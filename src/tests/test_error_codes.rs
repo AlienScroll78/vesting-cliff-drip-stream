@@ -39,10 +39,7 @@ fn make_raw_client(env: &soroban_sdk::Env) -> VestingDripsClient {
 }
 
 /// Creates a basic stream: rate=10, cliff=50, total=200, deposit=2000.
-fn make_stream(
-    env: &soroban_sdk::Env,
-    client: &VestingDripsClient,
-) -> (Address, Address, Address) {
+fn make_stream(env: &soroban_sdk::Env, client: &VestingDripsClient) -> (Address, Address, Address) {
     let sponsor = Address::generate(env);
     let recipient = Address::generate(env);
     let (token_id, _) = create_token(env, &sponsor);
@@ -65,7 +62,11 @@ fn test_error_1_schedule_not_found() {
 
     let unknown = Address::generate(&env);
     let err = client.claim_vested(&unknown).unwrap_err();
-    assert_eq!(err, VestingError::ScheduleNotFound.into(), "expected code 1");
+    assert_eq!(
+        err,
+        VestingError::ScheduleNotFound.into(),
+        "expected code 1"
+    );
     assert_eq!(VestingError::ScheduleNotFound as u32, 1);
 }
 
@@ -180,7 +181,15 @@ fn test_error_5_deposit_overflow() {
     let overflow_rate: i128 = i128::MAX / 200 + 1;
 
     let err = client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &overflow_rate, &50, &200, &None)
+        .create_vesting_stream(
+            &sponsor,
+            &recipient,
+            &token_id,
+            &overflow_rate,
+            &50,
+            &200,
+            &None,
+        )
         .unwrap_err();
     assert_eq!(err, VestingError::DepositOverflow.into(), "expected code 5");
     assert_eq!(VestingError::DepositOverflow as u32, 5);
@@ -249,7 +258,11 @@ fn test_error_8_stream_not_expired() {
     advance_ledger(&env, 150); // ledger 250, still before end_ledger=300
 
     let err = client.emergency_drain(&sponsor, &recipient).unwrap_err();
-    assert_eq!(err, VestingError::StreamNotExpired.into(), "expected code 8");
+    assert_eq!(
+        err,
+        VestingError::StreamNotExpired.into(),
+        "expected code 8"
+    );
     assert_eq!(VestingError::StreamNotExpired as u32, 8);
 }
 
@@ -326,13 +339,8 @@ fn test_error_11_invalid_recipient_same_as_sponsor() {
 
     let err = client
         .create_vesting_stream(
-            &sponsor,
-            &sponsor, // same address — invalid
-            &token_id,
-            &10,
-            &50,
-            &200,
-            &None,
+            &sponsor, &sponsor, // same address — invalid
+            &token_id, &10, &50, &200, &None,
         )
         .unwrap_err();
     assert_eq!(
@@ -363,13 +371,8 @@ fn test_error_12_invalid_cliff_duration_zero() {
 
     let err = client
         .create_vesting_stream(
-            &sponsor,
-            &recipient,
-            &token_id,
-            &10,
-            &0, // cliff_duration = 0 is invalid
-            &200,
-            &None,
+            &sponsor, &recipient, &token_id, &10, &0, // cliff_duration = 0 is invalid
+            &200, &None,
         )
         .unwrap_err();
     assert_eq!(
@@ -598,8 +601,7 @@ fn test_error_19_invalid_segments_zero_rate() {
     mint_to(&env, &token_id, &sponsor, 2_000);
 
     // Segment with rate = 0 is invalid.
-    let segments: soroban_sdk::Vec<(u32, i128)> =
-        soroban_sdk::vec![&env, (200u32, 0i128)]; // rate=0 → invalid
+    let segments: soroban_sdk::Vec<(u32, i128)> = soroban_sdk::vec![&env, (200u32, 0i128)]; // rate=0 → invalid
 
     let err = client
         .try_create_variable_stream(&sponsor, &recipient, &token_id, &10, &segments)
@@ -636,7 +638,11 @@ fn test_error_20_metadata_too_long() {
             &Some(too_long),
         )
         .unwrap_err();
-    assert_eq!(err, VestingError::MetadataTooLong.into(), "expected code 20");
+    assert_eq!(
+        err,
+        VestingError::MetadataTooLong.into(),
+        "expected code 20"
+    );
     assert_eq!(VestingError::MetadataTooLong as u32, 20);
 }
 
@@ -702,9 +708,7 @@ fn test_error_23_stream_already_paused() {
     advance_ledger(&env, 60);
     client.pause_stream(&sponsor, &recipient).unwrap();
 
-    let err = client
-        .pause_stream(&sponsor, &recipient)
-        .unwrap_err();
+    let err = client.pause_stream(&sponsor, &recipient).unwrap_err();
     assert_eq!(
         err,
         VestingError::StreamAlreadyPaused.into(),
@@ -726,9 +730,7 @@ fn test_error_24_stream_not_paused() {
     let (sponsor, recipient, _) = make_stream(&env, &client);
 
     // Stream is active and not paused.
-    let err = client
-        .resume_stream(&sponsor, &recipient)
-        .unwrap_err();
+    let err = client.resume_stream(&sponsor, &recipient).unwrap_err();
     assert_eq!(
         err,
         VestingError::StreamNotPaused.into(),
@@ -812,39 +814,39 @@ fn test_error_30_reentrancy_code() {
 fn _exhaustive_variant_check(e: VestingError) -> u32 {
     match e {
         // ── Stable public codes 1–26 ──────────────────────────────────────────
-        VestingError::ScheduleNotFound      => 1,
-        VestingError::CliffNotReached       => 2,
-        VestingError::InvalidDuration       => 3,
-        VestingError::InvalidRate           => 4,
-        VestingError::DepositOverflow       => 5,
+        VestingError::ScheduleNotFound => 1,
+        VestingError::CliffNotReached => 2,
+        VestingError::InvalidDuration => 3,
+        VestingError::InvalidRate => 4,
+        VestingError::DepositOverflow => 5,
         VestingError::ScheduleAlreadyExists => 6,
-        VestingError::NothingToClaim        => 7,
-        VestingError::StreamNotExpired      => 8,
-        VestingError::TransferFailed        => 9,
-        VestingError::DrainDelayNotExpired  => 10,
-        VestingError::InvalidRecipient      => 11,
-        VestingError::InvalidCliffDuration  => 12,
-        VestingError::AlreadyInitialized    => 13,
-        VestingError::RecipientNotAllowed   => 14,
-        VestingError::StreamPaused          => 15,
-        VestingError::BatchTooLarge         => 16,
-        VestingError::RateTooLow            => 17,
-        VestingError::NotInitialized        => 18,
-        VestingError::InvalidSegments       => 19,
-        VestingError::MetadataTooLong       => 20,
-        VestingError::Unauthorized          => 21,
-        VestingError::DepositBelowMinimum   => 22,
-        VestingError::StreamAlreadyPaused   => 23,
-        VestingError::StreamNotPaused       => 24,
-        VestingError::VersionOverflow       => 25,
-        VestingError::ClawbackNotSupported  => 26,
+        VestingError::NothingToClaim => 7,
+        VestingError::StreamNotExpired => 8,
+        VestingError::TransferFailed => 9,
+        VestingError::DrainDelayNotExpired => 10,
+        VestingError::InvalidRecipient => 11,
+        VestingError::InvalidCliffDuration => 12,
+        VestingError::AlreadyInitialized => 13,
+        VestingError::RecipientNotAllowed => 14,
+        VestingError::StreamPaused => 15,
+        VestingError::BatchTooLarge => 16,
+        VestingError::RateTooLow => 17,
+        VestingError::NotInitialized => 18,
+        VestingError::InvalidSegments => 19,
+        VestingError::MetadataTooLong => 20,
+        VestingError::Unauthorized => 21,
+        VestingError::DepositBelowMinimum => 22,
+        VestingError::StreamAlreadyPaused => 23,
+        VestingError::StreamNotPaused => 24,
+        VestingError::VersionOverflow => 25,
+        VestingError::ClawbackNotSupported => 26,
         // ── Implementation-only codes 27+ ────────────────────────────────────
-        VestingError::InvalidToken          => 27,
-        VestingError::ReasonTooLong         => 28,
-        VestingError::InvalidMilestones     => 29,
-        VestingError::Reentrancy            => 30,
-        VestingError::InvalidCliffRatio     => 31,
-        VestingError::NotSponsor            => 32,
-        VestingError::BatchSizeExceeded     => 33,
+        VestingError::InvalidToken => 27,
+        VestingError::ReasonTooLong => 28,
+        VestingError::InvalidMilestones => 29,
+        VestingError::Reentrancy => 30,
+        VestingError::InvalidCliffRatio => 31,
+        VestingError::NotSponsor => 32,
+        VestingError::BatchSizeExceeded => 33,
     }
 }

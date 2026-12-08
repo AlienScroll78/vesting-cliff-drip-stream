@@ -78,9 +78,7 @@ pub async fn setup_db() -> TestDb {
     });
 
     // Apply all migrations.
-    run_migrations(&client)
-        .await
-        .expect("migrations failed");
+    run_migrations(&client).await.expect("migrations failed");
 
     TestDb {
         client,

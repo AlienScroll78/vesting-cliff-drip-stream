@@ -59,10 +59,22 @@ pub struct AuditEntry {
 
 /// The ordered migration SQL files embedded at compile time.
 const MIGRATIONS: &[(&str, &str)] = &[
-    ("V1", include_str!("../../backend/migrations/V1__create_schedules.sql")),
-    ("V2", include_str!("../../backend/migrations/V2__create_events.sql")),
-    ("V3", include_str!("../../backend/migrations/V3__create_claims.sql")),
-    ("V4", include_str!("../../backend/migrations/V4__add_version_and_audit_log.sql")),
+    (
+        "V1",
+        include_str!("../../backend/migrations/V1__create_schedules.sql"),
+    ),
+    (
+        "V2",
+        include_str!("../../backend/migrations/V2__create_events.sql"),
+    ),
+    (
+        "V3",
+        include_str!("../../backend/migrations/V3__create_claims.sql"),
+    ),
+    (
+        "V4",
+        include_str!("../../backend/migrations/V4__add_version_and_audit_log.sql"),
+    ),
 ];
 
 /// Apply all migrations in order, tracking state in `schema_migrations`.

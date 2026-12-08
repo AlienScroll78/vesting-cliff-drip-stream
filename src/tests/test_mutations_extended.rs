@@ -182,7 +182,7 @@ fn me08_get_stats_remaining_decreases_after_claim() {
 
     let stats = client.get_stats(&recipient).unwrap();
     assert_eq!(stats.total_claimed, 100); // 10 × 10
-    assert_eq!(stats.remaining, 900);     // 1000 - 100
+    assert_eq!(stats.remaining, 900); // 1000 - 100
 }
 
 // ── ME09: pause_stream — StreamAlreadyPaused on double-pause ─────────────────
@@ -239,7 +239,7 @@ fn me12_resume_shifts_end_and_cliff_by_pause_duration() {
 
     let sched = client.get_schedule(&recipient).unwrap();
     assert_eq!(sched.cliff_ledger, 130); // 120 + 10
-    assert_eq!(sched.end_ledger, 210);   // 200 + 10
+    assert_eq!(sched.end_ledger, 210); // 200 + 10
 }
 
 // ── ME13: cancel_stream — ScheduleNotFound for nonexistent recipient ──────────

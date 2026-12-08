@@ -181,19 +181,10 @@ pub enum DataKey {
     ConfigMaxCliffRatio,
     /// Instance-level configuration: minimum rate per ledger (default 1).
     ConfigMinRate,
-
-    /// Reentrancy guard lock flag.
-    Lock,
-
-    /// Instance-level: initialization state.
-    Initialized,
-
-    /// Instance-level: list of allowed tokens.
-    AllowedTokens,
-
-    /// Per-sponsor list of active stream recipient addresses.
-    SponsorStreams(Address),
-
+    /// Per-recipient schedule keyed by `(recipient, stream_id)`.
+    ScheduleById(Address, u32),
+    /// Per-recipient next sequential stream ID counter.
+    NextStreamId(Address),
     /// Multi-token schedule keyed by recipient and token.
     MultiSchedule(Address, Address),
 
@@ -203,12 +194,6 @@ pub enum DataKey {
     /// Milestone claimed basis points.
     MilestoneClaimedBps(Address),
 }
-
-/// Fixed-point rate decimal scaling factor (10_000_000).
-pub const RATE_DECIMALS: i128 = 10_000_000;
-
-/// Maximum cliff ratio percentage of total duration (80%).
-pub const MAX_CLIFF_RATIO: u32 = 80;
 
 /// Human-readable status of a vesting stream.
 #[contracttype]

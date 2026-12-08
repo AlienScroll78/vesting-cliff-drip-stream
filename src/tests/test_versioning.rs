@@ -5,7 +5,10 @@ use soroban_sdk::{testutils::Address as _, Address, Env};
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
     error::VestingError,
-    tests::{advance_ledger, setup_env, token_helper::{create_token, mint_to}},
+    tests::{
+        advance_ledger, setup_env,
+        token_helper::{create_token, mint_to},
+    },
 };
 
 // ── Issue #318: Schedule versioning ──────────────────────────────────────────
@@ -31,8 +34,7 @@ fn test_version_starts_at_one() {
     let (token_id, _) = create_token(&env, &sponsor);
     mint_to(&env, &token_id, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     let schedule = client.get_schedule(&recipient).unwrap();
     assert_eq!(schedule.version, 1, "version must start at 1 on creation");
@@ -49,8 +51,7 @@ fn test_version_increments_on_claim() {
     let (token_id, _) = create_token(&env, &sponsor);
     mint_to(&env, &token_id, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Advance past cliff.
     advance_ledger(&env, 60);
@@ -71,8 +72,7 @@ fn test_version_increments_on_each_claim() {
     let (token_id, _) = create_token(&env, &sponsor);
     mint_to(&env, &token_id, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     advance_ledger(&env, 60); // past cliff
     client.claim_vested(&recipient, &None); // version → 2
@@ -95,8 +95,7 @@ fn test_version_overflow_returns_error() {
     let (token_id, _) = create_token(&env, &sponsor);
     mint_to(&env, &token_id, &sponsor, 2_000);
 
-    client
-        .create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
+    client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
     // Manually set version to u32::MAX to trigger overflow on next operation.
     let mut schedule = client.get_schedule(&recipient).unwrap();
@@ -108,7 +107,10 @@ fn test_version_overflow_returns_error() {
 
     // Attempting to claim should now return VersionOverflow.
     advance_ledger(&env, 60); // past cliff
-    let err = client.try_claim_vested(&recipient, &None).unwrap_err().unwrap();
+    let err = client
+        .try_claim_vested(&recipient, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::VersionOverflow,
@@ -170,12 +172,20 @@ fn test_get_stream_version_view() {
 
     client.create_vesting_stream(&sponsor, &recipient, &token_id, &10, &50, &200, &None);
 
-    assert_eq!(client.get_stream_version(&recipient), 1, "initial version is 1");
+    assert_eq!(
+        client.get_stream_version(&recipient),
+        1,
+        "initial version is 1"
+    );
 
     advance_ledger(&env, 60);
     client.claim_vested(&recipient, &None);
 
-    assert_eq!(client.get_stream_version(&recipient), 2, "version is 2 after first claim");
+    assert_eq!(
+        client.get_stream_version(&recipient),
+        2,
+        "version is 2 after first claim"
+    );
 }
 
 /// get_stream_version returns 0 for a non-existent schedule.
@@ -212,7 +222,10 @@ fn test_version_overflow_on_pause() {
         crate::storage::set_schedule(&env, &recipient, &schedule);
     });
 
-    let err = client.try_pause_stream(&sponsor, &recipient).unwrap_err().unwrap();
+    let err = client
+        .try_pause_stream(&sponsor, &recipient)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(
         err,
         VestingError::VersionOverflow,

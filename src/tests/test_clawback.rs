@@ -36,7 +36,9 @@ fn test_clawback_before_cliff_returns_all_tokens() {
     // Clawback before cliff — should recover all 2000 tokens.
     advance_ledger(&env, 20);
     let reason = String::from_str(&env, "employee termination for cause");
-    client.clawback_stream(&sponsor, &recipient, &0, &reason).unwrap();
+    client
+        .clawback_stream(&sponsor, &recipient, &0, &reason)
+        .unwrap();
 
     // All tokens returned to sponsor.
     assert_eq!(token_client.balance(&sponsor), 2_000);
@@ -76,7 +78,9 @@ fn test_clawback_after_partial_claim_returns_remaining() {
     // remaining = (300 - 150) × 10 = 1500
     advance_ledger(&env, 50);
     let reason = String::from_str(&env, "regulatory freeze");
-    client.clawback_stream(&sponsor, &recipient, &0, &reason).unwrap();
+    client
+        .clawback_stream(&sponsor, &recipient, &0, &reason)
+        .unwrap();
 
     assert_eq!(token_client.balance(&sponsor), 1_500);
     assert_eq!(token_client.balance(&recipient), 500); // already claimed
@@ -99,7 +103,9 @@ fn test_clawback_nonexistent_stream_fails() {
     let recipient = Address::generate(&env);
 
     let reason = String::from_str(&env, "no stream here");
-    let err = client.clawback_stream(&sponsor, &recipient, &0, &reason).unwrap_err();
+    let err = client
+        .clawback_stream(&sponsor, &recipient, &0, &reason)
+        .unwrap_err();
     assert_eq!(err, VestingError::ScheduleNotFound.into());
 }
 
@@ -127,7 +133,9 @@ fn test_clawback_removes_schedule() {
     assert!(client.get_schedule(&recipient).is_some());
 
     let reason = String::from_str(&env, "compliance audit triggered clawback");
-    client.clawback_stream(&sponsor, &recipient, &0, &reason).unwrap();
+    client
+        .clawback_stream(&sponsor, &recipient, &0, &reason)
+        .unwrap();
 
     // Schedule must be removed after clawback.
     assert!(client.get_schedule(&recipient).is_none());
@@ -159,7 +167,9 @@ fn test_clawback_at_end_returns_zero_remaining() {
     client.claim_vested(&recipient, &None);
     // Schedule is removed after full claim — ScheduleNotFound expected.
     let reason = String::from_str(&env, "post-claim clawback attempt");
-    let err = client.clawback_stream(&sponsor, &recipient, &0, &reason).unwrap_err();
+    let err = client
+        .clawback_stream(&sponsor, &recipient, &0, &reason)
+        .unwrap_err();
     assert_eq!(err, VestingError::ScheduleNotFound.into());
 }
 

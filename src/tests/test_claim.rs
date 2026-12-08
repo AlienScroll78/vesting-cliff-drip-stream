@@ -3,10 +3,9 @@
 use crate::{
     error::VestingError,
     tests::{
-        advance_ledger, setup_env,
-        factory::{
-            at_cliff_stream, expired_stream, post_cliff_stream, pre_cliff_stream,
-        },
+        advance_ledger,
+        factory::{at_cliff_stream, expired_stream, post_cliff_stream, pre_cliff_stream},
+        setup_env,
     },
 };
 

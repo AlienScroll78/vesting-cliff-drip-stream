@@ -31,7 +31,10 @@ mod types;
 pub use contract::{calculate_total_deposit, StreamStats, VestingDrips};
 pub use error::VestingError;
 pub use events::{StreamClawedBackData, StreamCreatedData};
-pub use types::{RateSegment, StreamStatus, VariableRateSchedule, VestingSchedule, MAX_CLIFF_RATIO, RATE_DECIMALS};
+pub use types::{
+    RateSegment, StreamStatus, VariableRateSchedule, VestingSchedule, MAX_CLIFF_RATIO,
+    RATE_DECIMALS,
+};
 
 #[cfg(test)]
 mod tests;
