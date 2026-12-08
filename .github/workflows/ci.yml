@@ -186,10 +186,10 @@ jobs:
           restore-keys: ${{ runner.os }}-cargo-
 
       - name: Build WASM
-        run: cargo build --target wasm32-unknown-unknown --release --exclude db-tests
+        run: cargo build --target wasm32-unknown-unknown --release
 
       - name: Docs
-        run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --exclude db-tests
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 
   db-tests:
     name: db-tests (PostgreSQL integration)
