@@ -77,7 +77,10 @@ pub fn migrate_schedule(
         current = 2;
     }
 
-    // Future: if current < 3 { migrate_v2_to_v3(schedule); current = 3; }
+    if current < 3 {
+        migrate_v2_to_v3(schedule);
+        current = 3;
+    }
     let _ = current; // suppress unused-variable warning
 
     // Persist the upgraded record so subsequent reads skip this path.
@@ -98,5 +101,20 @@ pub fn migrate_schedule(
 /// |------------------|--------------------|------------------------------|
 /// | `schema_version` | `0` (absent)       | `CURRENT_SCHEMA_VERSION` (2) |
 fn migrate_v1_to_v2(schedule: &mut VestingSchedule) {
+    schedule.schema_version = 2;
+}
+
+/// Upgrades a V2 schedule to V3.
+///
+/// V3 adds `total_deposited` as the hard cap on tokens backed by this stream.
+/// Legacy V2 records deserialize with `total_deposited == 0`, so we backfill
+/// it from `calculate_total_deposit(rate_per_ledger, duration)`.
+fn migrate_v2_to_v3(schedule: &mut VestingSchedule) {
+    if schedule.total_deposited == 0 {
+        let duration = schedule.end_ledger.saturating_sub(schedule.start_ledger);
+        schedule.total_deposited =
+            crate::contract::calculate_total_deposit(schedule.rate_per_ledger, duration)
+                .unwrap_or(0);
+    }
     schedule.schema_version = CURRENT_SCHEMA_VERSION;
 }

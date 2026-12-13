@@ -24,6 +24,7 @@ mod test_error_codes;
 mod test_event_snapshots;
 mod test_events;
 mod test_fees;
+mod test_fixed_point_rate;
 mod test_golden_path;
 mod test_initialize;
 mod test_invalid_token;
@@ -45,6 +46,7 @@ mod test_transfer_stream;
 mod test_upgrade;
 mod test_upgrade_event;
 mod test_variable_rate;
+mod test_vault_drain_regression;
 mod test_versioning;
 mod test_views;
 
@@ -157,7 +159,7 @@ pub fn create_vesting_stream<'a>(
         sponsor,
         recipient,
         &token_id,
-        &rate,
+        &(rate * RATE_DECIMALS),
         &cliff_duration,
         &total_duration,
         &None,

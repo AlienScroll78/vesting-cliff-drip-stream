@@ -11,7 +11,7 @@ use crate::error::VestingError;
 ///
 /// Increment this constant when adding new fields. The `migrate_schedule`
 /// function maps each prior version to the current one by filling defaults.
-pub const CURRENT_SCHEMA_VERSION: u32 = 2;
+pub const CURRENT_SCHEMA_VERSION: u32 = 3;
 
 /// Represents a single fixed-rate vesting schedule stored per recipient.
 ///
@@ -29,6 +29,8 @@ pub struct VestingSchedule {
     pub token: Address,
     pub sponsor: Address,
     pub rate_per_ledger: i128,
+    /// Exact net tokens deposited into the vault for this stream (hard cap).
+    pub total_deposited: i128,
     pub start_ledger: u32,
     pub cliff_ledger: u32,
     pub end_ledger: u32,

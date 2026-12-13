@@ -38,6 +38,7 @@ use super::token_helper::{create_token, mint_to};
 use crate::{
     contract::{VestingDrips, VestingDripsClient},
     tests::{advance_ledger, setup_env},
+    types::RATE_DECIMALS,
 };
 
 // ── Public types ──────────────────────────────────────────────────────────────
@@ -131,6 +132,9 @@ impl StreamBuilder {
     pub fn build<'env>(self, env: &'env Env) -> (TestStream<'env>, Addresses) {
         let contract_id = env.register(VestingDrips, ());
         let client = VestingDripsClient::new(env, &contract_id);
+        let admin = Address::generate(env);
+        let treasury = Address::generate(env);
+        client.initialize(&admin, &0u32, &treasury);
 
         let sponsor = Address::generate(env);
         let recipient = Address::generate(env);
@@ -142,11 +146,12 @@ impl StreamBuilder {
         // Capture start_ledger *before* creation so it matches what the contract stores.
         let start_ledger = env.ledger().sequence();
 
+        let scaled_rate = self.rate * RATE_DECIMALS;
         client.create_vesting_stream(
             &sponsor,
             &recipient,
             &token,
-            &self.rate,
+            &scaled_rate,
             &self.cliff_duration,
             &self.total_duration,
             &None,
@@ -345,7 +350,7 @@ mod tests {
             .build(&env);
 
         let schedule = stream.client.get_schedule(&addrs.recipient).unwrap();
-        assert_eq!(schedule.rate_per_ledger, 5);
+        assert_eq!(schedule.rate_per_ledger, 5 * RATE_DECIMALS);
         assert_eq!(schedule.cliff_ledger, 120); // 100 + 20
         assert_eq!(schedule.end_ledger, 200); // 100 + 100
     }

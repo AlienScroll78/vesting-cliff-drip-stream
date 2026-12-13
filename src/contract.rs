@@ -329,6 +329,7 @@ impl VestingDrips {
 
         // ── Collect protocol fee ──────────────────────────────────────────────
         let (fee_bps, treasury_opt) = storage::get_fee(&env);
+        let mut net_deposited = total_deposit;
         if fee_bps > 0 {
             let treasury = treasury_opt.ok_or(VestingError::Unauthorized)?;
             let fee_amount = total_deposit
@@ -340,6 +341,9 @@ impl VestingDrips {
                     .try_transfer(&env.current_contract_address(), &treasury, &fee_amount)
                     .map_err(|_| VestingError::TransferFailed)?
                     .map_err(|_| VestingError::TransferFailed)?;
+                net_deposited = total_deposit
+                    .checked_sub(fee_amount)
+                    .ok_or(VestingError::DepositOverflow)?;
                 events::emit_fee_collected(&env, &sponsor, &treasury, fee_amount);
             }
         }
@@ -349,6 +353,7 @@ impl VestingDrips {
             token: token.clone(),
             sponsor: sponsor.clone(),
             rate_per_ledger: rate,
+            total_deposited: net_deposited,
             start_ledger,
             cliff_ledger,
             end_ledger,
@@ -571,10 +576,12 @@ impl VestingDrips {
                 .checked_add(total_duration)
                 .ok_or(VestingError::DepositOverflow)?;
 
+            let stream_deposit = calculate_total_deposit(rate, total_duration)?;
             let schedule = VestingSchedule {
                 token: token.clone(),
                 sponsor: sponsor.clone(),
                 rate_per_ledger: rate,
+                total_deposited: stream_deposit,
                 start_ledger,
                 cliff_ledger,
                 end_ledger,
@@ -803,20 +810,20 @@ impl VestingDrips {
                 continue;
             }
 
-            let duration = (schedule.end_ledger - schedule.start_ledger) as i128;
-            let total_deposited = duration
-                .checked_mul(schedule.rate_per_ledger)
+            let total_deposited = schedule.total_deposited;
+            let remaining = total_deposited
+                .checked_sub(schedule.claimed_amount)
                 .ok_or(VestingError::DepositOverflow)?;
             let claimable_amount = if current_ledger >= schedule.end_ledger {
-                total_deposited
-                    .checked_sub(schedule.claimed_amount)
-                    .ok_or(VestingError::DepositOverflow)?
+                remaining
             } else {
                 let active_end = current_ledger.min(schedule.end_ledger);
-                let elapsed = (active_end - schedule.last_claimed_ledger) as i128;
-                elapsed
+                let elapsed = active_end.saturating_sub(schedule.last_claimed_ledger) as i128;
+                let accrued = elapsed
                     .checked_mul(schedule.rate_per_ledger)
                     .ok_or(VestingError::DepositOverflow)?
+                    / RATE_DECIMALS;
+                accrued.min(remaining)
             };
             if claimable_amount == 0 {
                 if single_stream {
@@ -1024,8 +1031,12 @@ impl VestingDrips {
             return Err(VestingError::CliffNotReached);
         }
 
+        let remaining = schedule
+            .total_deposited
+            .saturating_sub(schedule.claimed_amount)
+            .max(0);
         let claimable_amount = if current_ledger >= schedule.end_ledger {
-            schedule.total_deposited - schedule.claimed_amount
+            remaining
         } else {
             compute_variable_claimable(
                 &schedule.segments,
@@ -1033,6 +1044,7 @@ impl VestingDrips {
                 current_ledger,
                 schedule.start_ledger,
             )
+            .min(remaining)
         };
 
         if claimable_amount == 0 {
@@ -1094,19 +1106,16 @@ impl VestingDrips {
             return Err(VestingError::Unauthorized);
         }
 
-        if schedule.sponsor != sponsor {
-            return Err(VestingError::Unauthorized);
-        }
-
         // Increment version to signal this mutation; validates no overflow.
         schedule.increment_version()?;
 
         let current_ledger = env.ledger().sequence();
         let token_client = token::Client::new(&env, &schedule.token);
-        let duration = (schedule.end_ledger - schedule.start_ledger) as i128;
-        let total_deposited = duration
-            .checked_mul(schedule.rate_per_ledger)
-            .ok_or(VestingError::DepositOverflow)?;
+        let total_deposited = schedule.total_deposited;
+        let remaining = total_deposited
+            .checked_sub(schedule.claimed_amount)
+            .ok_or(VestingError::DepositOverflow)?
+            .max(0);
 
         // Compute effective current ledger accounting for pause state.
         // If the stream is paused, use paused_at_ledger as the effective current ledger.
@@ -1118,20 +1127,18 @@ impl VestingDrips {
 
         let (recipient_share, sponsor_refund) = if effective_ledger >= schedule.cliff_ledger {
             let active_end = effective_ledger.min(schedule.end_ledger);
-            let earned_ledgers = active_end - schedule.last_claimed_ledger;
+            let earned_ledgers = active_end.saturating_sub(schedule.last_claimed_ledger);
             let earned = (earned_ledgers as i128)
                 .checked_mul(schedule.rate_per_ledger)
+                .ok_or(VestingError::DepositOverflow)?
+                / RATE_DECIMALS;
+            let recipient_share = earned.min(remaining);
+            let refund = remaining
+                .checked_sub(recipient_share)
                 .ok_or(VestingError::DepositOverflow)?;
-            let refund = total_deposited
-                .checked_sub(schedule.claimed_amount)
-                .and_then(|v| v.checked_sub(earned))
-                .ok_or(VestingError::DepositOverflow)?;
-            (earned, refund.max(0))
+            (recipient_share, refund.max(0))
         } else {
-            let refund = total_deposited
-                .checked_sub(schedule.claimed_amount)
-                .ok_or(VestingError::DepositOverflow)?;
-            (0_i128, refund.max(0))
+            (0_i128, remaining)
         };
 
         if recipient_share > 0 {
@@ -1163,7 +1170,7 @@ impl VestingDrips {
                 .map_err(|_| VestingError::TransferFailed)?;
         }
 
-        storage::remove_schedule(&env, &recipient);
+        storage::remove_schedule_by_id(&env, &recipient, stream_id);
         storage::remove_sponsor_stream(&env, &sponsor, &recipient);
 
         // Emit structured StreamCancelled event (closes #7)
@@ -1279,8 +1286,10 @@ impl VestingDrips {
             return Err(VestingError::ClawbackNotSupported);
         }
 
-        let remaining =
-            (schedule.end_ledger - schedule.last_claimed_ledger) as i128 * schedule.rate_per_ledger;
+        let remaining = schedule
+            .total_deposited
+            .saturating_sub(schedule.claimed_amount)
+            .max(0);
 
         if remaining > 0 {
             let token_client = token::Client::new(&env, &schedule.token);
@@ -1290,7 +1299,7 @@ impl VestingDrips {
                 .map_err(|_| VestingError::TransferFailed)?;
         }
 
-        storage::remove_schedule(&env, &recipient);
+        storage::remove_schedule_by_id(&env, &recipient, stream_id);
         storage::remove_sponsor_stream(&env, &sponsor, &recipient);
 
         events::emit_stream_clawed_back(
@@ -1329,12 +1338,8 @@ impl VestingDrips {
             return Err(VestingError::DrainDelayNotExpired);
         }
 
-        let total_deposit = calculate_total_deposit(
-            schedule.rate_per_ledger,
-            schedule.end_ledger - schedule.start_ledger,
-        )
-        .unwrap_or(0);
-        let remaining = total_deposit.saturating_sub(schedule.total_claimed);
+        let total_deposit = schedule.total_deposited;
+        let remaining = total_deposit.saturating_sub(schedule.claimed_amount).max(0);
 
         let token_client = token::Client::new(&env, &schedule.token);
         let sponsor = schedule.sponsor.clone();
@@ -1387,9 +1392,7 @@ impl VestingDrips {
             return Err(VestingError::DrainDelayNotExpired);
         }
 
-        let total_deposited = ((schedule.end_ledger - schedule.start_ledger) as i128)
-            .checked_mul(schedule.rate_per_ledger)
-            .ok_or(VestingError::DepositOverflow)?;
+        let total_deposited = schedule.total_deposited;
         let amount = total_deposited
             .checked_sub(schedule.claimed_amount)
             .ok_or(VestingError::DepositOverflow)?;
@@ -1658,11 +1661,7 @@ impl VestingDrips {
     pub fn get_stats(env: Env, recipient: Address) -> Option<StreamStats> {
         let schedule = storage::get_schedule_readonly(&env, &recipient)?;
 
-        let total_deposited = calculate_total_deposit(
-            schedule.rate_per_ledger,
-            schedule.end_ledger - schedule.start_ledger,
-        )
-        .unwrap_or(0);
+        let total_deposited = schedule.total_deposited;
         let total_claimed = schedule.total_claimed;
         let remaining = total_deposited.saturating_sub(total_claimed);
 
@@ -1747,21 +1746,20 @@ impl VestingDrips {
         if current_ledger < schedule.cliff_ledger {
             return Ok(0);
         }
-        let duration = (schedule.end_ledger - schedule.start_ledger) as i128;
-        let total_deposited = duration
-            .checked_mul(schedule.rate_per_ledger)
+        let total_deposited = schedule.total_deposited;
+        let remaining = total_deposited
+            .checked_sub(schedule.claimed_amount)
             .ok_or(VestingError::DepositOverflow)?;
         if current_ledger >= schedule.end_ledger {
-            return total_deposited
-                .checked_sub(schedule.claimed_amount)
-                .ok_or(VestingError::DepositOverflow);
+            return Ok(remaining);
         }
         let active_end = current_ledger.min(schedule.end_ledger);
-        let elapsed = (active_end - schedule.last_claimed_ledger) as i128;
+        let elapsed = active_end.saturating_sub(schedule.last_claimed_ledger) as i128;
         let claimable = elapsed
             .checked_mul(schedule.rate_per_ledger)
-            .ok_or(VestingError::DepositOverflow)?;
-        Ok(claimable)
+            .ok_or(VestingError::DepositOverflow)?
+            / RATE_DECIMALS;
+        Ok(claimable.min(remaining))
     }
 
     /// Returns the number of tokens claimable from a variable-rate stream.
@@ -1828,16 +1826,17 @@ fn compute_claimable(schedule: &VestingSchedule, current_ledger: u32) -> i128 {
     if schedule.paused_at_ledger.is_some() || current_ledger < schedule.cliff_ledger {
         return 0;
     }
-    let duration = (schedule.end_ledger.saturating_sub(schedule.start_ledger)) as i128;
-    let total_deposited = duration.saturating_mul(schedule.rate_per_ledger);
+    let remaining = schedule
+        .total_deposited
+        .saturating_sub(schedule.claimed_amount)
+        .max(0);
     if current_ledger >= schedule.end_ledger {
-        return total_deposited
-            .saturating_sub(schedule.claimed_amount)
-            .max(0);
+        return remaining;
     }
     let active_end = current_ledger.min(schedule.end_ledger);
     let elapsed = (active_end.saturating_sub(schedule.last_claimed_ledger)) as i128;
-    elapsed.saturating_mul(schedule.rate_per_ledger).max(0)
+    let accrued = elapsed.saturating_mul(schedule.rate_per_ledger) / RATE_DECIMALS;
+    accrued.min(remaining).max(0)
 }
 
 /// Computes the full deposit for a stream.

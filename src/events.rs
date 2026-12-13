@@ -46,7 +46,9 @@ pub fn emit_stream_created(
     end_ledger: u32,
     metadata: &Option<String>,
 ) {
-    let total_deposit = (end_ledger - start_ledger) as i128 * rate_per_ledger;
+    let total_deposit = (end_ledger.saturating_sub(start_ledger) as i128)
+        .saturating_mul(rate_per_ledger)
+        / crate::types::RATE_DECIMALS;
     let data = StreamCreatedData {
         token: token.clone(),
         rate: rate_per_ledger,
